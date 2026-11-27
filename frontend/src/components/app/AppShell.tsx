@@ -1,21 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
   Menu,
   X,
-  Sparkles,
-  ExternalLink,
-  ChevronRight,
-  Receipt,
-  CircleDollarSign,
-  HardHat,
-  Compass,
-  Settings,
   LogOut,
-  User,
-  Image as ImageIcon,
 } from "lucide-react";
 import { useSession } from "@/hooks/useSession";
 import { logoutUser } from "@/lib/session.functions";
@@ -35,6 +25,7 @@ import { GlobalSearchModal } from "./GlobalSearchModal";
 import { QuickActionModal, type QuickActionType } from "./QuickActionModal";
 import { INITIAL_NOTIFICATIONS } from "@/lib/studio-mock-data";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { UserAvatar } from "./UserAvatar";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -77,6 +68,13 @@ export function AppShell({
 
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
+  // Client guard: if logged in as client (not staff), send to client profile
+  useEffect(() => {
+    if (session && !session.isStaff) {
+      navigate({ to: "/profile" });
+    }
+  }, [session, navigate]);
+
   async function handleConfirmSignOut() {
     try {
       await logoutUser();
@@ -94,7 +92,7 @@ export function AppShell({
   };
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-background text-foreground font-sans antialiased">
+    <div className="flex h-[100dvh] w-full overflow-hidden bg-background text-foreground font-sans antialiased">
       {/* Desktop Architectural Sidebar (Static / Fixed Non-Scrollable) */}
       <div className="hidden md:flex h-full shrink-0 z-30">
         <AppSidebar
@@ -111,52 +109,66 @@ export function AppShell({
         />
       )}
 
-      {/* Mobile Drawer */}
+      {/* Mobile Drawer (clean full-width sidebar inside 72-unit drawer; completely hidden when closed) */}
       <div
+        aria-hidden={!mobileMenuOpen}
         className={cn(
-          "fixed inset-y-0 left-0 z-50 w-72 bg-card border-r border-border transition-transform duration-300 md:hidden",
-          mobileMenuOpen ? "translate-x-0" : "-translate-x-full",
+          "fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] flex flex-col overflow-hidden bg-card border-r border-border transition-all duration-300 md:hidden shadow-2xl",
+          mobileMenuOpen ? "translate-x-0 visible" : "-translate-x-full invisible pointer-events-none",
         )}
       >
-        <div className="flex h-16 items-center justify-between border-b border-border px-4">
+        <div className="flex h-14 sm:h-16 items-center justify-between border-b border-border px-4 shrink-0">
           <Link
-            to="/studio"
-            className="flex items-center gap-2"
+            to="/studio/website"
+            className="flex items-center gap-2 min-w-0"
             onClick={() => setMobileMenuOpen(false)}
           >
             <BrandLogo variant="horizontal" size="xs" />
           </Link>
           <button
+            type="button"
             onClick={() => setMobileMenuOpen(false)}
-            className="rounded p-1 text-muted-foreground hover:bg-muted"
+            className="rounded p-1.5 text-muted-foreground hover:bg-muted cursor-pointer"
+            aria-label="Close navigation menu"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="p-3">
-          <AppSidebar collapsed={false} onToggleCollapse={() => {}} resizable={false} />
+        <div className="flex-1 min-h-0 overflow-hidden">
+          <AppSidebar
+            mobileMode
+            collapsed={false}
+            onToggleCollapse={() => {}}
+            resizable={false}
+            onNavigate={() => setMobileMenuOpen(false)}
+          />
         </div>
       </div>
 
       {/* Main Command Workspace Area (Independently Scrollable) */}
-      <div className="flex-1 flex flex-col h-full min-w-0 overflow-y-auto">
+      <div className="flex-1 flex flex-col h-full min-w-0 overflow-y-auto overflow-x-hidden">
         {/* Top Command Bar */}
-        <header className="sticky top-0 z-30 shrink-0 flex h-16 items-center justify-between border-b border-border bg-card/90 px-4 backdrop-blur sm:px-8">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 shrink-0 flex h-14 sm:h-16 items-center justify-between gap-3 border-b border-border bg-card/95 px-3.5 backdrop-blur sm:px-8">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
+              type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="rounded p-1.5 text-muted-foreground hover:bg-muted md:hidden"
+              className="rounded p-1.5 text-foreground hover:bg-muted md:hidden cursor-pointer shrink-0"
+              aria-label="Open navigation menu"
             >
               <Menu className="h-5 w-5" />
             </button>
+            <Link to="/studio/website" className="md:hidden flex items-center min-w-0">
+              <BrandLogo variant="horizontal" size="xs" />
+            </Link>
           </div>
 
           {/* Right Header Actions */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {/* Notification Center Trigger */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="relative rounded p-2 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">
+                <button className="relative rounded p-2 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer">
                   <Bell className="h-4 w-4" />
                   {unreadNotifs.length > 0 && (
                     <span className="absolute top-1.5 right-1.5 flex h-2 w-2">
@@ -166,7 +178,7 @@ export function AppShell({
                   )}
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-80 bg-popover border-border p-0">
+              <DropdownMenuContent align="end" className="w-[calc(100vw-2rem)] sm:w-80 bg-popover border-border p-0">
                 <div className="flex items-center justify-between border-b border-border px-4 py-3">
                   <span className="text-xs font-semibold text-foreground uppercase tracking-wider">
                     Notifications ({unreadNotifs.length})
@@ -205,17 +217,22 @@ export function AppShell({
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button className="flex items-center gap-2.5 pl-2 border-l border-border hover:opacity-85 transition-opacity cursor-pointer text-left focus:outline-none">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-accent/20 border border-accent/40 text-accent font-medium text-xs">
-                    {session?.fullName
-                      ? session.fullName
-                          .trim()
-                          .split(/\s+/)
-                          .map((w) => w[0])
-                          .join("")
-                          .slice(0, 2)
-                          .toUpperCase()
-                      : "SO"}
-                  </div>
+                  <UserAvatar
+                    avatarUrl={session?.avatarUrl || (session as any)?.picture}
+                    name={session?.fullName || "Studio Owner"}
+                    initials={
+                      session?.fullName
+                        ? session.fullName
+                            .trim()
+                            .split(/\s+/)
+                            .map((w) => w[0])
+                            .join("")
+                            .slice(0, 2)
+                            .toUpperCase()
+                        : "SO"
+                    }
+                    className="h-8 w-8 bg-accent/20 border border-accent/40 text-accent font-medium text-xs"
+                  />
                   <div className="hidden lg:block text-left">
                     <p className="text-xs font-medium text-foreground leading-none">
                       {session?.fullName || "Studio Owner"}
@@ -239,22 +256,9 @@ export function AppShell({
                   </span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
-                  <Link to="/studio/settings" className="gap-2 cursor-pointer text-xs">
-                    <Settings className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span>Studio Settings</span>
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/studio/media" className="gap-2 cursor-pointer text-xs">
-                    <ImageIcon className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span>Drive Media Vault</span>
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onClick={() => setShowLogoutConfirm(true)}
-                  className="gap-2 cursor-pointer text-xs text-destructive hover:bg-destructive/10"
+                  className="gap-2 cursor-pointer text-xs text-destructive hover:bg-destructive/10 hover:text-destructive focus:bg-destructive/10 focus:text-destructive"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   <span>Sign Out</span>
@@ -265,7 +269,7 @@ export function AppShell({
         </header>
 
         {/* Workspace Body */}
-        <main className="flex-1 px-4 py-6 sm:px-8 sm:py-8 max-w-[1600px] w-full mx-auto">
+        <main className="flex-1 px-3.5 py-5 pb-10 sm:px-8 sm:py-8 max-w-[1600px] w-full mx-auto min-w-0">
           {children}
         </main>
       </div>
@@ -320,14 +324,14 @@ export function PageTitle({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-border/60 pb-5">
-      <div>
+    <div className="mb-5 sm:mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4 border-b border-border/60 pb-4 sm:pb-5">
+      <div className="min-w-0">
         {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-        <h1 className="mt-1 text-2xl sm:text-3xl font-normal font-display tracking-tight text-foreground">
+        <h1 className="mt-1 text-xl sm:text-3xl font-normal font-display tracking-tight text-foreground break-words">
           {title}
         </h1>
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2.5">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto">{actions}</div>}
     </div>
   );
 }
@@ -374,13 +378,13 @@ export function Panel({
 }) {
   return (
     <section className={cn("rounded border border-border bg-card overflow-hidden", className)}>
-      <div className="flex items-center justify-between border-b border-border px-5 py-3.5 bg-muted/20">
-        <h2 className="text-xs sm:text-sm font-semibold tracking-[0.08em] uppercase text-foreground/85">
+      <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3 sm:px-5 sm:py-3.5 bg-muted/20">
+        <h2 className="text-xs sm:text-sm font-semibold tracking-[0.08em] uppercase text-foreground/85 truncate">
           {title}
         </h2>
         {action}
       </div>
-      <div className="p-5">{children}</div>
+      <div className="p-4 sm:p-5">{children}</div>
     </section>
   );
 }
@@ -463,7 +467,7 @@ export function inr(value: number | null | undefined) {
   return `₹${n.toLocaleString("en-IN")}`;
 }
 
-export function shortDate(value: string | null | undefined) {
+export function shortDate(value: string | Date | null | undefined) {
   if (!value) return "—";
   return new Date(value).toLocaleDateString("en-IN", {
     day: "2-digit",

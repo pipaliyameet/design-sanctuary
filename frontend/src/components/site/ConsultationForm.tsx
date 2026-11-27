@@ -17,8 +17,8 @@ export function ConsultationForm({ className }: ConsultationFormProps) {
 
   const [formData, setFormData] = useState({
     name: "",
-    contact: "", // Phone Number or Email
-    city: "Jetpur",
+    phone: "",
+    city: "",
     message: "",
   });
 
@@ -30,19 +30,13 @@ export function ConsultationForm({ className }: ConsultationFormProps) {
       errs.name = "Please enter your full name.";
     }
 
-    const contactVal = formData.contact.trim();
-    const isEmail = contactVal.includes("@") && contactVal.includes(".");
-    const digitsOnly = contactVal.replace(/\D/g, "");
-    const isPhone = digitsOnly.length >= 7;
+    const phoneVal = formData.phone.trim();
+    const digitsOnly = phoneVal.replace(/\D/g, "");
 
-    if (!contactVal) {
-      errs.contact = "Please provide your phone number or email address.";
-    } else if (!isEmail && !isPhone) {
-      errs.contact = "Please enter a valid phone number (e.g. +91 98765 43210) or email address.";
-    }
-
-    if (!formData.message.trim() || formData.message.trim().length < 5) {
-      errs.message = "Please briefly describe your space or requirements.";
+    if (!phoneVal) {
+      errs.phone = "Phone number is required so we can contact you.";
+    } else if (digitsOnly.length < 10) {
+      errs.phone = "Please enter a valid 10-digit phone number (e.g. +91 98765 43210).";
     }
 
     setErrors(errs);
@@ -72,23 +66,23 @@ export function ConsultationForm({ className }: ConsultationFormProps) {
 
     setLoading(true);
     try {
-      const contactVal = formData.contact.trim();
-      const isEmail = contactVal.includes("@");
-      
+      const phoneVal = formData.phone.trim();
+      const cityVal = formData.city.trim();
+      const messageVal = formData.message.trim();
+
       const payload = {
         name: formData.name.trim(),
-        contact: contactVal,
-        email: isEmail ? contactVal : "",
-        phone: !isEmail ? contactVal : "",
-        city: formData.city,
-        notes: `[Location: ${formData.city}] ${formData.message.trim()}`,
-        message: formData.message.trim(),
+        phone: phoneVal,
+        contact: phoneVal,
+        city: cityVal || undefined,
+        notes: [cityVal ? `[Location: ${cityVal}]` : "", messageVal].filter(Boolean).join(" ") || undefined,
+        message: messageVal || undefined,
       };
 
-      await submitEnquiry({ data: payload });
+      await submitEnquiry(payload);
       setSubmittedData({ name: formData.name.trim() });
       setSubmitted(true);
-      toast.success("Thank you! Your message has been sent to Ravi Pipaliya and the studio team.");
+      toast.success("Thank you! Your architectural brief has been sent directly to Ravi Pipaliya.");
     } catch (err: any) {
       console.error("Enquiry submission error:", err);
       toast.error("Could not send enquiry right now. Please message us on WhatsApp or call.");
@@ -99,8 +93,9 @@ export function ConsultationForm({ className }: ConsultationFormProps) {
 
   const generateWhatsAppLink = () => {
     const nameStr = submittedData?.name || formData.name || "Client";
-    const msgStr = formData.message ? `• Requirements: ${formData.message}` : "";
-    const text = `Hello Right Angle Design Studio,\n\nI have submitted an inquiry:\n• Name: ${nameStr}\n${msgStr}\n\nLooking forward to connecting with Ravi Pipaliya and the design team.`;
+    const locStr = formData.city.trim() ? `\n• Location: ${formData.city.trim()}` : "";
+    const msgStr = formData.message.trim() ? `\n• Requirements: ${formData.message.trim()}` : "";
+    const text = `Hello Right Angle Design Studio,\n\nI have submitted an inquiry:\n• Name: ${nameStr}${locStr}${msgStr}\n\nLooking forward to connecting with Ravi Pipaliya.`;
     return `https://wa.me/${STUDIO_DETAILS.whatsappNumber}?text=${encodeURIComponent(text)}`;
   };
 
@@ -117,7 +112,7 @@ export function ConsultationForm({ className }: ConsultationFormProps) {
           </h3>
 
           <p className="mt-3 text-sm sm:text-base text-foreground/85 leading-relaxed font-normal">
-            Thank you, <strong className="text-foreground font-semibold">{submittedData?.name}</strong>. Ravi Pipaliya and our senior design team have received your details. We will connect with you shortly.
+            Thank you, <strong className="text-foreground font-semibold">{submittedData?.name}</strong>. Ravi Pipaliya has received your details and will connect with you shortly.
           </p>
 
           <div className="mt-6 rounded-md bg-muted/40 border border-border/80 p-4 text-xs sm:text-sm text-foreground/80 text-center">
@@ -143,7 +138,8 @@ export function ConsultationForm({ className }: ConsultationFormProps) {
                 setSubmitted(false);
                 setFormData({
                   name: "",
-                  contact: "",
+                  phone: "",
+                  city: "",
                   message: "",
                 });
                 setSubmittedData(null);
@@ -171,7 +167,7 @@ export function ConsultationForm({ className }: ConsultationFormProps) {
           Send an Architectural Brief
         </h2>
         <p className="mt-1.5 text-xs sm:text-sm text-foreground/80 leading-relaxed font-normal">
-          Share your essential project parameters and our team will get in touch promptly.
+          Share your essential project parameters and Ravi Pipaliya will get in touch promptly.
         </p>
       </div>
 
@@ -206,62 +202,59 @@ export function ConsultationForm({ className }: ConsultationFormProps) {
           )}
         </div>
 
-        {/* Field 2: Phone Number or Email */}
+        {/* Field 2: Phone Number (Mandatory / Required) */}
         <div>
           <label
-            htmlFor="contact-detail"
+            htmlFor="contact-phone"
             className="block text-xs uppercase tracking-[0.06em] font-semibold text-foreground mb-1.5"
           >
-            Phone Number or Email <span className="text-destructive">*</span>
+            Phone Number <span className="text-destructive">*</span>
           </label>
           <input
-            id="contact-detail"
-            type="text"
-            name="contact"
+            id="contact-phone"
+            type="tel"
+            name="phone"
             required
-            autoComplete="email tel"
-            value={formData.contact}
+            autoComplete="tel"
+            value={formData.phone}
             onChange={handleChange}
-            placeholder="+91 98765 43210 or name@example.com"
+            placeholder="+91 98765 43210"
             className={cn(
-              "w-full rounded border bg-background px-4 py-2.5 text-sm text-foreground transition-colors focus:border-accent focus:outline-none",
-              errors.contact ? "border-destructive focus:border-destructive" : "border-border/80",
+              "w-full rounded border bg-background px-4 py-2.5 text-sm text-foreground transition-colors focus:border-accent focus:outline-none font-mono",
+              errors.phone ? "border-destructive focus:border-destructive" : "border-border/80",
             )}
           />
-          {errors.contact ? (
+          {errors.phone ? (
             <p className="mt-1 flex items-center gap-1 text-xs text-destructive font-medium">
               <AlertCircle className="size-3 shrink-0" />
-              <span>{errors.contact}</span>
+              <span>{errors.phone}</span>
             </p>
           ) : (
             <p className="mt-1 text-xs text-foreground/60 font-normal">
-              We respect your privacy. No marketing spam, ever.
+              Required for direct studio consultation via call or WhatsApp. We respect your privacy.
             </p>
           )}
         </div>
 
-        {/* Field 3 & 4: Preferred Studio / Location and Message (In One Row) */}
+        {/* Field 3 & 4: Location (Text Input) and Optional Message */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
           <div>
             <label
               htmlFor="contact-city"
               className="block text-xs uppercase tracking-[0.06em] font-semibold text-foreground mb-1.5"
             >
-              Preferred Studio / Location
+              Location <span className="text-[11px] font-normal normal-case text-muted-foreground">(Optional)</span>
             </label>
-            <select
+            <input
               id="contact-city"
+              type="text"
               name="city"
+              autoComplete="off"
               value={formData.city}
               onChange={handleChange}
-              className="w-full rounded border border-border/80 bg-background px-3 py-2.5 text-sm text-foreground focus:border-accent focus:outline-none transition-colors"
-            >
-              <option value="Jetpur">Jetpur (HQ Studio)</option>
-              <option value="Rajkot">Rajkot (Design Studio)</option>
-              <option value="Ahmedabad">Ahmedabad (On-Site Booking)</option>
-              <option value="Other Gujarat">Other Gujarat City</option>
-              <option value="Pan-India">Pan-India Commission</option>
-            </select>
+              placeholder="e.g. Rajkot, Jetpur, Ahmedabad, Mumbai"
+              className="w-full rounded border border-border/80 bg-background px-4 py-2.5 text-sm text-foreground transition-colors focus:border-accent focus:outline-none"
+            />
           </div>
 
           <div>
@@ -269,27 +262,17 @@ export function ConsultationForm({ className }: ConsultationFormProps) {
               htmlFor="contact-message"
               className="block text-xs uppercase tracking-[0.06em] font-semibold text-foreground mb-1.5"
             >
-              Message <span className="text-destructive">*</span>
+              Message <span className="text-[11px] font-normal normal-case text-muted-foreground">(Optional)</span>
             </label>
             <textarea
               id="contact-message"
               name="message"
               rows={3}
-              required
               value={formData.message}
               onChange={handleChange}
               placeholder="Tell us about the space (e.g. 4BHK apartment, villa), target possession date, or design vision..."
-              className={cn(
-                "w-full rounded border bg-background px-3.5 py-2.5 text-sm text-foreground transition-colors focus:border-accent focus:outline-none resize-none leading-relaxed",
-                errors.message ? "border-destructive focus:border-destructive" : "border-border/80",
-              )}
+              className="w-full rounded border border-border/80 bg-background px-3.5 py-2.5 text-sm text-foreground transition-colors focus:border-accent focus:outline-none resize-none leading-relaxed"
             />
-            {errors.message && (
-              <p className="mt-1 flex items-center gap-1 text-xs text-destructive font-medium">
-                <AlertCircle className="size-3 shrink-0" />
-                <span>{errors.message}</span>
-              </p>
-            )}
           </div>
         </div>
 
@@ -311,7 +294,7 @@ export function ConsultationForm({ className }: ConsultationFormProps) {
           </button>
 
           <span className="text-xs text-foreground/70 font-medium text-center sm:text-right">
-            Inquiries reviewed by senior partners
+            Inquiries reviewed directly by Ravi Pipaliya
           </span>
         </div>
       </form>

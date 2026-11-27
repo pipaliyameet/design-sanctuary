@@ -139,27 +139,29 @@ function StudioSettingsPage() {
       <PageTitle eyebrow="Studio Governance & Configuration" title="Settings & Audit Trail" />
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="bg-card border border-border">
-          <TabsTrigger value="account" className="text-xs gap-1.5">
-            <User className="size-3.5" />
-            <span>Owner Account Profile</span>
-          </TabsTrigger>
-          <TabsTrigger value="profile" className="text-xs">
-            Studio Practice Profile
-          </TabsTrigger>
-          <TabsTrigger value="financial" className="text-xs">
-            GST & Invoicing Defaults
-          </TabsTrigger>
-          <TabsTrigger value="audit" className="text-xs">
-            Audit Activity Log ({(auditLog ?? []).length})
-          </TabsTrigger>
-        </TabsList>
+        <div className="no-scrollbar overflow-x-auto -mx-3.5 px-3.5 sm:mx-0 sm:px-0">
+          <TabsList className="inline-flex w-max sm:w-auto bg-card border border-border p-1 h-auto">
+            <TabsTrigger value="account" className="text-xs gap-1.5 shrink-0 px-3 py-1.5">
+              <User className="size-3.5" />
+              <span>Owner Account Profile</span>
+            </TabsTrigger>
+            <TabsTrigger value="profile" className="text-xs shrink-0 px-3 py-1.5">
+              Studio Practice Profile
+            </TabsTrigger>
+            <TabsTrigger value="financial" className="text-xs shrink-0 px-3 py-1.5">
+              GST & Invoicing Defaults
+            </TabsTrigger>
+            <TabsTrigger value="audit" className="text-xs shrink-0 px-3 py-1.5">
+              Audit Activity Log ({(auditLog ?? []).length})
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         {/* 0. OWNER ACCOUNT PROFILE */}
         <TabsContent value="account" className="space-y-6 max-w-2xl">
           <form
             onSubmit={handleProfileSave}
-            className="rounded border border-border bg-card p-6 space-y-4 text-xs shadow-xs"
+            className="rounded border border-border bg-card p-4 sm:p-6 space-y-4 text-xs shadow-xs"
           >
             <div className="flex items-center gap-3 pb-3 border-b border-border">
               <div className="flex size-12 items-center justify-center rounded-full bg-accent/20 border border-accent/40 text-accent font-medium text-base">
@@ -243,7 +245,7 @@ function StudioSettingsPage() {
         <TabsContent value="profile" className="space-y-6 max-w-2xl">
           <form
             onSubmit={handleSave}
-            className="rounded border border-border bg-card p-6 space-y-4 text-xs"
+            className="rounded border border-border bg-card p-4 sm:p-6 space-y-4 text-xs"
           >
             <div>
               <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -267,7 +269,7 @@ function StudioSettingsPage() {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
                   Official Email
@@ -317,9 +319,9 @@ function StudioSettingsPage() {
         <TabsContent value="financial" className="space-y-6 max-w-2xl">
           <form
             onSubmit={handleSave}
-            className="rounded border border-border bg-card p-6 space-y-4 text-xs"
+            className="rounded border border-border bg-card p-4 sm:p-6 space-y-4 text-xs"
           >
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
                   GSTIN Identification
@@ -342,7 +344,7 @@ function StudioSettingsPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
                   Standard Tax Slab

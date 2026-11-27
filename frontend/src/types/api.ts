@@ -136,6 +136,32 @@ export interface RoomItem {
   [key: string]: any;
 }
 
+export interface FavoriteItem {
+  _id?: string;
+  id?: string;
+  userId: string;
+  userEmail: string;
+  photoId: string;
+  photo: {
+    id: string;
+    title: string;
+    caption?: string;
+    category?: string;
+    projectTitle?: string;
+    projectCode?: string;
+    location?: string;
+    url: string;
+    thumbnailUrl?: string;
+    driveViewUrl?: string;
+    mediaType?: string;
+    mimeType?: string;
+    streamUrl?: string;
+    tags?: string[];
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface TaskItem {
   _id?: string;
   id: string;
@@ -153,6 +179,23 @@ export interface TaskItem {
   [key: string]: any;
 }
 
+export interface MediaCategoryItem {
+  _id?: string;
+  id: string;
+  name: string;
+  label: string;
+  slug?: string;
+  sortOrder?: number;
+  photoCount?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface MediaCategoriesResponse {
+  categories: MediaCategoryItem[];
+  uncategorizedCount: number;
+}
+
 export interface MediaItem {
   _id?: string;
   id: string;
@@ -164,7 +207,7 @@ export interface MediaItem {
   thumbnailUrl?: string | null;
   mimeType: string;
   size: number;
-  category: "project_gallery" | "site_progress" | "render" | "material_sample" | "document" | "before_after" | "portfolio" | "general";
+  category: string;
   caption?: string | null;
   alt?: string | null;
   visibility: "website" | "client_only" | "internal" | "private";

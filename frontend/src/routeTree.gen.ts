@@ -13,11 +13,11 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as FavoritesRouteImport } from './routes/favorites'
 import { Route as GalleryRouteImport } from './routes/gallery'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ServicesRouteImport } from './routes/services'
-import { Route as PortfolioIndexRouteImport } from './routes/portfolio/index'
-import { Route as PortfolioSlugRouteImport } from './routes/portfolio/$slug'
 import { Route as AuthenticatedPortalIndexRouteImport } from './routes/_authenticated/portal/index'
 import { Route as AuthenticatedPortalIdRouteImport } from './routes/_authenticated/portal/$id'
 import { Route as AuthenticatedStudioIndexRouteImport } from './routes/_authenticated/studio/index'
@@ -26,6 +26,7 @@ import { Route as AuthenticatedStudioWeeklyRouteImport } from './routes/_authent
 import { Route as AuthenticatedStudioClientsIndexRouteImport } from './routes/_authenticated/studio/clients/index'
 import { Route as AuthenticatedStudioDocumentsIndexRouteImport } from './routes/_authenticated/studio/documents/index'
 import { Route as AuthenticatedStudioFinanceIndexRouteImport } from './routes/_authenticated/studio/finance/index'
+import { Route as AuthenticatedStudioInquiriesIndexRouteImport } from './routes/_authenticated/studio/inquiries/index'
 import { Route as AuthenticatedStudioLeadsIndexRouteImport } from './routes/_authenticated/studio/leads/index'
 import { Route as AuthenticatedStudioLeadsIdRouteImport } from './routes/_authenticated/studio/leads/$id'
 import { Route as AuthenticatedStudioMaterialsIndexRouteImport } from './routes/_authenticated/studio/materials/index'
@@ -60,6 +61,11 @@ const ContactRoute = ContactRouteImport.update({
   path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FavoritesRoute = FavoritesRouteImport.update({
+  id: '/favorites',
+  path: '/favorites',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GalleryRoute = GalleryRouteImport.update({
   id: '/gallery',
   path: '/gallery',
@@ -70,19 +76,14 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ServicesRoute = ServicesRouteImport.update({
   id: '/services',
   path: '/services',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PortfolioIndexRoute = PortfolioIndexRouteImport.update({
-  id: '/portfolio/',
-  path: '/portfolio/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PortfolioSlugRoute = PortfolioSlugRouteImport.update({
-  id: '/portfolio/$slug',
-  path: '/portfolio/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedPortalIndexRoute =
@@ -130,6 +131,12 @@ const AuthenticatedStudioFinanceIndexRoute =
   AuthenticatedStudioFinanceIndexRouteImport.update({
     id: '/studio/finance/',
     path: '/studio/finance/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedStudioInquiriesIndexRoute =
+  AuthenticatedStudioInquiriesIndexRouteImport.update({
+    id: '/studio/inquiries/',
+    path: '/studio/inquiries/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedStudioLeadsIndexRoute =
@@ -221,11 +228,11 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/contact': typeof ContactRoute
+  '/favorites': typeof FavoritesRoute
   '/gallery': typeof GalleryRoute
   '/login': typeof LoginRoute
+  '/profile': typeof ProfileRoute
   '/services': typeof ServicesRoute
-  '/portfolio/$slug': typeof PortfolioSlugRoute
-  '/portfolio/': typeof PortfolioIndexRoute
   '/portal/$id': typeof AuthenticatedPortalIdRoute
   '/studio/approvals': typeof AuthenticatedStudioApprovalsRoute
   '/studio/weekly': typeof AuthenticatedStudioWeeklyRoute
@@ -236,6 +243,7 @@ export interface FileRoutesByFullPath {
   '/studio/clients/': typeof AuthenticatedStudioClientsIndexRoute
   '/studio/documents/': typeof AuthenticatedStudioDocumentsIndexRoute
   '/studio/finance/': typeof AuthenticatedStudioFinanceIndexRoute
+  '/studio/inquiries/': typeof AuthenticatedStudioInquiriesIndexRoute
   '/studio/leads/': typeof AuthenticatedStudioLeadsIndexRoute
   '/studio/materials/': typeof AuthenticatedStudioMaterialsIndexRoute
   '/studio/media/': typeof AuthenticatedStudioMediaIndexRoute
@@ -253,11 +261,11 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/contact': typeof ContactRoute
+  '/favorites': typeof FavoritesRoute
   '/gallery': typeof GalleryRoute
   '/login': typeof LoginRoute
+  '/profile': typeof ProfileRoute
   '/services': typeof ServicesRoute
-  '/portfolio/$slug': typeof PortfolioSlugRoute
-  '/portfolio': typeof PortfolioIndexRoute
   '/portal/$id': typeof AuthenticatedPortalIdRoute
   '/studio/approvals': typeof AuthenticatedStudioApprovalsRoute
   '/studio/weekly': typeof AuthenticatedStudioWeeklyRoute
@@ -268,6 +276,7 @@ export interface FileRoutesByTo {
   '/studio/clients': typeof AuthenticatedStudioClientsIndexRoute
   '/studio/documents': typeof AuthenticatedStudioDocumentsIndexRoute
   '/studio/finance': typeof AuthenticatedStudioFinanceIndexRoute
+  '/studio/inquiries': typeof AuthenticatedStudioInquiriesIndexRoute
   '/studio/leads': typeof AuthenticatedStudioLeadsIndexRoute
   '/studio/materials': typeof AuthenticatedStudioMaterialsIndexRoute
   '/studio/media': typeof AuthenticatedStudioMediaIndexRoute
@@ -287,11 +296,11 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/contact': typeof ContactRoute
+  '/favorites': typeof FavoritesRoute
   '/gallery': typeof GalleryRoute
   '/login': typeof LoginRoute
+  '/profile': typeof ProfileRoute
   '/services': typeof ServicesRoute
-  '/portfolio/$slug': typeof PortfolioSlugRoute
-  '/portfolio/': typeof PortfolioIndexRoute
   '/_authenticated/portal/$id': typeof AuthenticatedPortalIdRoute
   '/_authenticated/studio/approvals': typeof AuthenticatedStudioApprovalsRoute
   '/_authenticated/studio/weekly': typeof AuthenticatedStudioWeeklyRoute
@@ -302,6 +311,7 @@ export interface FileRoutesById {
   '/_authenticated/studio/clients/': typeof AuthenticatedStudioClientsIndexRoute
   '/_authenticated/studio/documents/': typeof AuthenticatedStudioDocumentsIndexRoute
   '/_authenticated/studio/finance/': typeof AuthenticatedStudioFinanceIndexRoute
+  '/_authenticated/studio/inquiries/': typeof AuthenticatedStudioInquiriesIndexRoute
   '/_authenticated/studio/leads/': typeof AuthenticatedStudioLeadsIndexRoute
   '/_authenticated/studio/materials/': typeof AuthenticatedStudioMaterialsIndexRoute
   '/_authenticated/studio/media/': typeof AuthenticatedStudioMediaIndexRoute
@@ -321,11 +331,11 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/contact'
+    | '/favorites'
     | '/gallery'
     | '/login'
+    | '/profile'
     | '/services'
-    | '/portfolio/$slug'
-    | '/portfolio/'
     | '/portal/$id'
     | '/studio/approvals'
     | '/studio/weekly'
@@ -336,6 +346,7 @@ export interface FileRouteTypes {
     | '/studio/clients/'
     | '/studio/documents/'
     | '/studio/finance/'
+    | '/studio/inquiries/'
     | '/studio/leads/'
     | '/studio/materials/'
     | '/studio/media/'
@@ -353,11 +364,11 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/contact'
+    | '/favorites'
     | '/gallery'
     | '/login'
+    | '/profile'
     | '/services'
-    | '/portfolio/$slug'
-    | '/portfolio'
     | '/portal/$id'
     | '/studio/approvals'
     | '/studio/weekly'
@@ -368,6 +379,7 @@ export interface FileRouteTypes {
     | '/studio/clients'
     | '/studio/documents'
     | '/studio/finance'
+    | '/studio/inquiries'
     | '/studio/leads'
     | '/studio/materials'
     | '/studio/media'
@@ -386,11 +398,11 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/contact'
+    | '/favorites'
     | '/gallery'
     | '/login'
+    | '/profile'
     | '/services'
-    | '/portfolio/$slug'
-    | '/portfolio/'
     | '/_authenticated/portal/$id'
     | '/_authenticated/studio/approvals'
     | '/_authenticated/studio/weekly'
@@ -401,6 +413,7 @@ export interface FileRouteTypes {
     | '/_authenticated/studio/clients/'
     | '/_authenticated/studio/documents/'
     | '/_authenticated/studio/finance/'
+    | '/_authenticated/studio/inquiries/'
     | '/_authenticated/studio/leads/'
     | '/_authenticated/studio/materials/'
     | '/_authenticated/studio/media/'
@@ -420,11 +433,11 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ContactRoute: typeof ContactRoute
+  FavoritesRoute: typeof FavoritesRoute
   GalleryRoute: typeof GalleryRoute
   LoginRoute: typeof LoginRoute
+  ProfileRoute: typeof ProfileRoute
   ServicesRoute: typeof ServicesRoute
-  PortfolioSlugRoute: typeof PortfolioSlugRoute
-  PortfolioIndexRoute: typeof PortfolioIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -457,6 +470,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/favorites': {
+      id: '/favorites'
+      path: '/favorites'
+      fullPath: '/favorites'
+      preLoaderRoute: typeof FavoritesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/gallery': {
       id: '/gallery'
       path: '/gallery'
@@ -471,25 +491,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/services': {
       id: '/services'
       path: '/services'
       fullPath: '/services'
       preLoaderRoute: typeof ServicesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/portfolio/': {
-      id: '/portfolio/'
-      path: '/portfolio'
-      fullPath: '/portfolio/'
-      preLoaderRoute: typeof PortfolioIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/portfolio/$slug': {
-      id: '/portfolio/$slug'
-      path: '/portfolio/$slug'
-      fullPath: '/portfolio/$slug'
-      preLoaderRoute: typeof PortfolioSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/portal/': {
@@ -546,6 +559,13 @@ declare module '@tanstack/react-router' {
       path: '/studio/finance'
       fullPath: '/studio/finance/'
       preLoaderRoute: typeof AuthenticatedStudioFinanceIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/studio/inquiries/': {
+      id: '/_authenticated/studio/inquiries/'
+      path: '/studio/inquiries'
+      fullPath: '/studio/inquiries/'
+      preLoaderRoute: typeof AuthenticatedStudioInquiriesIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/studio/leads/': {
@@ -660,6 +680,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedStudioClientsIndexRoute: typeof AuthenticatedStudioClientsIndexRoute
   AuthenticatedStudioDocumentsIndexRoute: typeof AuthenticatedStudioDocumentsIndexRoute
   AuthenticatedStudioFinanceIndexRoute: typeof AuthenticatedStudioFinanceIndexRoute
+  AuthenticatedStudioInquiriesIndexRoute: typeof AuthenticatedStudioInquiriesIndexRoute
   AuthenticatedStudioLeadsIndexRoute: typeof AuthenticatedStudioLeadsIndexRoute
   AuthenticatedStudioMaterialsIndexRoute: typeof AuthenticatedStudioMaterialsIndexRoute
   AuthenticatedStudioMediaIndexRoute: typeof AuthenticatedStudioMediaIndexRoute
@@ -686,6 +707,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedStudioDocumentsIndexRoute:
     AuthenticatedStudioDocumentsIndexRoute,
   AuthenticatedStudioFinanceIndexRoute: AuthenticatedStudioFinanceIndexRoute,
+  AuthenticatedStudioInquiriesIndexRoute:
+    AuthenticatedStudioInquiriesIndexRoute,
   AuthenticatedStudioLeadsIndexRoute: AuthenticatedStudioLeadsIndexRoute,
   AuthenticatedStudioMaterialsIndexRoute:
     AuthenticatedStudioMaterialsIndexRoute,
@@ -711,11 +734,11 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ContactRoute: ContactRoute,
+  FavoritesRoute: FavoritesRoute,
   GalleryRoute: GalleryRoute,
   LoginRoute: LoginRoute,
+  ProfileRoute: ProfileRoute,
   ServicesRoute: ServicesRoute,
-  PortfolioSlugRoute: PortfolioSlugRoute,
-  PortfolioIndexRoute: PortfolioIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

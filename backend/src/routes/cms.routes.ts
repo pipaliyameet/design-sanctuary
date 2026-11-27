@@ -19,6 +19,7 @@ import {
   updateCmsTestimonial,
   listCmsEnquiries,
   updateEnquiryStatus,
+  deleteCmsEnquiry,
 } from "../controllers/cms.controller.js";
 import { requireAuth, requireStaff, requireAdmin } from "../middleware/role.middleware.js";
 
@@ -59,5 +60,6 @@ router.patch("/testimonials/:id", updateCmsTestimonial);
 // Enquiries
 router.get("/enquiries", listCmsEnquiries);
 router.patch("/enquiries/:id/status", updateEnquiryStatus);
+router.delete("/enquiries/:id", deleteCmsEnquiry);
 
 export default router;

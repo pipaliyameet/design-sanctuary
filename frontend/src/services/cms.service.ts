@@ -135,15 +135,21 @@ export interface CmsEnquiryItem {
   name: string;
   email: string;
   phone: string;
+  contact?: string | null;
   city?: string | null;
+  preferredLocation?: string | null;
   spaceType?: string | null;
   scope?: string | null;
   budgetBand?: string | null;
   estimatedTimeline?: string | null;
   notes?: string | null;
+  message?: string | null;
   status: "new" | "contacted" | "qualified" | "converted" | "declined" | "closed";
   source?: string | null;
+  userId?: string | null;
+  userEmail?: string | null;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export const cmsService = {
@@ -156,8 +162,14 @@ export const cmsService = {
   async getHomepage(): Promise<HomepageConfigData> {
     return api.get<HomepageConfigData>("/cms/homepage");
   },
+  async getHomepageConfig(): Promise<any> {
+    return api.get<any>("/cms/homepage");
+  },
   async updateHomepage(data: Partial<HomepageConfigData>): Promise<HomepageConfigData> {
     return api.patch<HomepageConfigData>("/cms/homepage", data);
+  },
+  async updateHomepageConfig(data: any): Promise<any> {
+    return api.patch<any>("/cms/homepage", data);
   },
 
   // Projects / Portfolio
@@ -216,5 +228,8 @@ export const cmsService = {
   },
   async updateEnquiryStatus(id: string, status: string): Promise<CmsEnquiryItem> {
     return api.patch<CmsEnquiryItem>(`/cms/enquiries/${id}/status`, { status });
+  },
+  async deleteEnquiry(id: string): Promise<{ id: string }> {
+    return api.delete<{ id: string }>(`/cms/enquiries/${id}`);
   },
 };

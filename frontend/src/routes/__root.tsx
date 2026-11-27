@@ -120,6 +120,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     links: [
       {
+        rel: "preload",
+        as: "font",
+        type: "font/woff",
+        href: "/fonts/CityBlueprint.woff?v=2",
+        crossOrigin: "anonymous",
+      },
+      {
         rel: "stylesheet",
         href:
           typeof appCss === "string" && appCss.startsWith("/src/") && !appCss.includes("?")
@@ -159,6 +166,44 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   useCmsLiveSync(queryClient);
+
+  useEffect(() => {
+    const isMediaElement = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      if (tag === "IMG" || tag === "VIDEO" || tag === "CANVAS" || tag === "PICTURE") {
+        return true;
+      }
+      return Boolean(target.closest("[data-protected-media]"));
+    };
+
+    const handleContextMenu = (e: MouseEvent) => {
+      if (isMediaElement(e.target)) {
+        e.preventDefault();
+      }
+    };
+
+    const handleDragStart = (e: DragEvent) => {
+      if (isMediaElement(e.target)) {
+        e.preventDefault();
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+      }
+    };
+
+    document.addEventListener("contextmenu", handleContextMenu);
+    document.addEventListener("dragstart", handleDragStart);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("contextmenu", handleContextMenu);
+      document.removeEventListener("dragstart", handleDragStart);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

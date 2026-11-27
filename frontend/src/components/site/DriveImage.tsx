@@ -232,7 +232,10 @@ export function DriveImage({
 
   return (
     <div
-      className={cn("relative overflow-hidden", wrapperClassName)}
+      data-protected-media="true"
+      onContextMenu={(e) => e.preventDefault()}
+      onDragStart={(e) => e.preventDefault()}
+      className={cn("relative overflow-hidden select-none", wrapperClassName)}
       style={wrapperStyle}
       onClick={onOpenZoom}
     >
@@ -250,23 +253,17 @@ export function DriveImage({
 
       {/* Fallback View if all candidate endpoints fail */}
       {status === "error" ? (
-        <div className="flex h-full min-h-[220px] w-full flex-col items-center justify-center bg-card/60 border border-border/50 p-6 text-center">
-          <ImageIcon className="size-7 text-foreground/60 mb-2.5" />
-          <p className="text-sm font-semibold text-foreground">Spatial Visual Detail</p>
-          <p className="text-xs sm:text-sm text-foreground/80 mt-1 max-w-[240px] leading-relaxed">
-            High-resolution architectural view.
-          </p>
-
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={handleManualRetry}
-              className="inline-flex items-center gap-1.5 rounded border border-border bg-card px-3.5 py-2 text-xs sm:text-sm font-medium text-foreground hover:border-accent hover:text-accent transition-colors cursor-pointer shadow-xs"
-            >
-              <RefreshCw className="size-3.5" />
-              <span>Reload Image</span>
-            </button>
-          </div>
+        <div className="flex h-full w-full min-h-[140px] flex-col items-center justify-center bg-muted/40 p-3 text-center">
+          <ImageIcon className="size-6 text-muted-foreground/60 mb-1.5" />
+          <p className="text-xs font-medium text-foreground/80">Image Unavailable</p>
+          <button
+            type="button"
+            onClick={handleManualRetry}
+            className="mt-2 inline-flex items-center gap-1 rounded border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-foreground hover:border-accent hover:text-accent transition-colors cursor-pointer shadow-xs"
+          >
+            <RefreshCw className="size-3" />
+            <span>Reload</span>
+          </button>
         </div>
       ) : (
         <img
@@ -276,10 +273,13 @@ export function DriveImage({
           decoding="async"
           loading={priority ? "eager" : "lazy"}
           fetchPriority={priority ? "high" : "auto"}
+          draggable={false}
+          onContextMenu={(e) => e.preventDefault()}
+          onDragStart={(e) => e.preventDefault()}
           onLoad={handleLoad}
           onError={handleError}
           className={cn(
-            "transition-opacity duration-300 ease-out",
+            "transition-opacity duration-300 ease-out select-none",
             status === "loaded" ? "opacity-100" : "opacity-0",
             className,
           )}

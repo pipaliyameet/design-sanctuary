@@ -116,6 +116,21 @@ export function buildDriveCandidateUrls(
   const candidates: string[] = [];
   const proxyBase = API_BASE_URL.replace(/\/$/, "");
 
+  // Normalize local uploads so stale ports (e.g. 5001) always route to the active API
+  const normalizeLocal = (url?: string): string[] => {
+    if (!url) return [];
+    if (url.includes("/api/media/local/")) {
+      const filename = url.split("/api/media/local/").pop()?.split("?")[0];
+      if (filename) {
+        return [
+          `${proxyBase}/media/local/${filename}`,
+          `/api/media/local/${filename}`,
+        ];
+      }
+    }
+    return [url];
+  };
+
   if (extractedId) {
     // If we already know a working endpoint for this specific fileId, put it first!
     const knownWorking = fileIdEndpointCache.get(extractedId);
@@ -144,15 +159,23 @@ export function buildDriveCandidateUrls(
     if (!candidates.includes(thumb1600)) candidates.push(thumb1600);
   }
 
-  // 5. Original provided src (if not already present)
-  if (src && !candidates.includes(src)) {
-    candidates.push(src);
+  // 5. Original provided src (with local URL normalization)
+  if (src) {
+    for (const normalized of normalizeLocal(src)) {
+      if (normalized && !candidates.includes(normalized)) {
+        candidates.push(normalized);
+      }
+    }
   }
 
-  // 6. Consumer-provided fallback URLs
+  // 6. Consumer-provided fallback URLs (with local URL normalization)
   for (const url of fallbackUrls) {
-    if (url && !candidates.includes(url)) {
-      candidates.push(url);
+    if (url) {
+      for (const normalized of normalizeLocal(url)) {
+        if (normalized && !candidates.includes(normalized)) {
+          candidates.push(normalized);
+        }
+      }
     }
   }
 

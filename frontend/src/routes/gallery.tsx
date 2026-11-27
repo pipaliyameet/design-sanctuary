@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Search,
@@ -26,6 +26,7 @@ import {
   getPaginatedGoogleDrivePhotos,
   getPublicGalleryPhotos,
   PUBLIC_DRIVE_FOLDER_URL,
+  isVideoMedia,
   type GoogleDrivePhoto,
   PHOTO_CATEGORIES,
 } from "@/lib/google-drive-photos";
@@ -33,6 +34,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { DriveImage } from "@/components/site/DriveImage";
+import { DriveVideoPlayer, DriveVideoThumbnail } from "@/components/site/VideoPlayer";
+import { FavoriteButton } from "@/components/site/FavoriteButton";
+import { mediaService } from "@/services/media.service";
 
 export const Route = createFileRoute("/gallery")({
   component: GalleryPage,
@@ -59,11 +63,33 @@ function GalleryPage() {
   const [sortBy, setSortBy] = useState<"default" | "newest" | "title" | "project">("default");
   const [layout, setLayout] = useState<LayoutMode>("masonry");
   const [lightboxPhoto, setLightboxPhoto] = useState<GoogleDrivePhoto | null>(null);
+  const touchStartX = useRef<number | null>(null);
+  const touchEndX = useRef<number | null>(null);
 
   // Reset to page 1 whenever filter changes
   useEffect(() => {
     setPage(1);
   }, [category, selectedTag, search, limit, sortBy]);
+
+  // Managed categories fetching
+  const { data: categoriesData } = useQuery({
+    queryKey: ["media", "categories"],
+    queryFn: () => mediaService.listCategories(),
+    staleTime: 1000 * 10,
+  });
+
+  const galleryCategoryTabs = useMemo(() => {
+    if (categoriesData?.categories) {
+      return [
+        { key: "All", label: "All" },
+        ...categoriesData.categories.map((c) => ({
+          key: c.name,
+          label: c.label || c.name,
+        })),
+      ];
+    }
+    return PHOTO_CATEGORIES.map((c) => ({ key: c, label: c }));
+  }, [categoriesData]);
 
   // Server data fetching
   const { data: serverGallery } = useQuery({
@@ -88,9 +114,12 @@ function GalleryPage() {
     });
   }, [serverGallery, category, selectedTag, search, page, limit, sortBy]);
 
-  // Lightbox keyboard navigation
+  // Lightbox keyboard navigation & body scroll lock
   useEffect(() => {
     if (!lightboxPhoto) return;
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -111,7 +140,10 @@ function GalleryPage() {
     };
 
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, [lightboxPhoto, paginated.items]);
 
   // Generate pagination range
@@ -140,12 +172,12 @@ function GalleryPage() {
         {/* Category Tab Strip */}
         <div className="no-scrollbar overflow-x-auto border-b border-border pb-4 -mx-5 px-5 sm:mx-0 sm:px-0">
           <div className="flex items-center gap-2 sm:gap-3 min-w-max">
-            {PHOTO_CATEGORIES.map((cat) => {
-              const active = category === cat;
+            {galleryCategoryTabs.map((cat) => {
+              const active = category.toLowerCase() === cat.key.toLowerCase();
               return (
                 <button
-                  key={cat}
-                  onClick={() => setCategory(cat)}
+                  key={cat.key}
+                  onClick={() => setCategory(cat.key)}
                   className={cn(
                     "rounded border px-4 py-2 text-xs transition-all cursor-pointer",
                     active
@@ -153,7 +185,7 @@ function GalleryPage() {
                       : "border-border bg-card/60 text-muted-foreground hover:text-foreground hover:border-border/80",
                   )}
                 >
-                  {cat}
+                  {cat.label}
                 </button>
               );
             })}
@@ -394,16 +426,16 @@ function GalleryPage() {
       {/* FULL-SCREEN HIGH-RES LIGHTBOX MODAL */}
       {lightboxPhoto && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-3 sm:p-6 backdrop-blur-xl animate-in fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-0 sm:p-4 lg:p-6 backdrop-blur-xl animate-in fade-in"
           onClick={() => setLightboxPhoto(null)}
         >
-          {/* Close & Nav buttons */}
+          {/* Desktop Close Button */}
           <button
             onClick={(e) => {
               e.stopPropagation();
               setLightboxPhoto(null);
             }}
-            className="absolute top-4 right-4 z-20 rounded-full bg-black/70 p-2.5 text-white hover:bg-white/20 transition-colors cursor-pointer"
+            className="hidden lg:flex absolute top-4 right-4 z-20 items-center justify-center rounded-full bg-black/70 p-2.5 text-white hover:bg-white/20 transition-colors cursor-pointer"
             aria-label="Close Lightbox"
           >
             <X className="size-5" />
@@ -411,20 +443,77 @@ function GalleryPage() {
 
           {/* Container */}
           <div
-            className="relative max-w-6xl w-full max-h-[92vh] rounded-lg border border-white/15 bg-card overflow-hidden shadow-2xl flex flex-col lg:flex-row"
+            className="relative w-full h-[100dvh] sm:h-auto sm:max-h-[92dvh] lg:max-w-6xl rounded-none sm:rounded-lg border-0 sm:border sm:border-white/15 bg-card overflow-y-auto lg:overflow-hidden shadow-2xl flex flex-col lg:flex-row"
             onClick={(e) => e.stopPropagation()}
           >
+            {/* Mobile & Tablet Sticky Header Bar */}
+            <div className="sticky top-0 z-30 flex lg:hidden items-center justify-between gap-3 bg-black/95 backdrop-blur-md px-3.5 py-2.5 border-b border-white/10 text-white shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="rounded bg-white/10 px-2 py-0.5 text-[10px] font-mono tracking-wider shrink-0">
+                  {Math.max(1, paginated.items.findIndex((p: any) => p.id === lightboxPhoto.id || p.url === lightboxPhoto.url) + 1)} / {paginated.items.length}
+                </span>
+                <span className="truncate text-xs font-medium text-white/80">
+                  {lightboxPhoto.title}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <FavoriteButton
+                  photo={lightboxPhoto}
+                  variant="circle"
+                  className="size-8 bg-white/15 text-white hover:bg-white/25 border border-white/25 shadow-none"
+                  iconClassName="size-4 text-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => setLightboxPhoto(null)}
+                  className="flex size-8 items-center justify-center rounded-full bg-white/15 border border-white/25 text-white hover:bg-white/25 transition-colors cursor-pointer"
+                  aria-label="Close Lightbox"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+            </div>
+
             {/* Left/Main: High-Res Image Display */}
-            <div className="relative flex-1 bg-black/95 flex items-center justify-center p-4 min-h-[350px] lg:min-h-[580px]">
-              <DriveImage
-                priority
-                src={lightboxPhoto.url}
-                driveId={lightboxPhoto.id}
-                fallbackUrls={[lightboxPhoto.thumbnailUrl, lightboxPhoto.driveViewUrl]}
-                alt={lightboxPhoto.title}
-                className="max-h-[80vh] max-w-full object-contain rounded-md shadow-2xl"
-                wrapperClassName="flex items-center justify-center w-full h-full"
-              />
+            <div
+              onTouchStart={(e) => {
+                touchStartX.current = e.targetTouches[0]?.clientX ?? null;
+                touchEndX.current = null;
+              }}
+              onTouchMove={(e) => {
+                touchEndX.current = e.targetTouches[0]?.clientX ?? null;
+              }}
+              onTouchEnd={() => {
+                if (touchStartX.current === null || touchEndX.current === null) return;
+                const distance = touchStartX.current - touchEndX.current;
+                const list = paginated.items;
+                const idx = list.findIndex((p: any) => p.id === lightboxPhoto.id || p.url === lightboxPhoto.url);
+                if (distance > 45 && idx !== -1 && idx < list.length - 1) {
+                  setLightboxPhoto(list[idx + 1] as any);
+                } else if (distance < -45 && idx > 0) {
+                  setLightboxPhoto(list[idx - 1] as any);
+                }
+                touchStartX.current = null;
+                touchEndX.current = null;
+              }}
+              className="relative w-full h-[46dvh] min-h-[250px] max-h-[430px] sm:h-[52dvh] sm:max-h-[500px] lg:h-auto lg:min-h-[580px] lg:max-h-none lg:flex-1 bg-black flex items-center justify-center p-2 sm:p-4 shrink-0 select-none"
+            >
+              {isVideoMedia(lightboxPhoto) ? (
+                <DriveVideoPlayer
+                  media={lightboxPhoto}
+                  className="max-h-full lg:max-h-[80vh] max-w-full rounded sm:rounded-md shadow-2xl"
+                />
+              ) : (
+                <DriveImage
+                  priority
+                  src={lightboxPhoto.url}
+                  driveId={lightboxPhoto.id}
+                  fallbackUrls={[lightboxPhoto.thumbnailUrl, lightboxPhoto.driveViewUrl]}
+                  alt={lightboxPhoto.title}
+                  className="max-h-full lg:max-h-[80vh] max-w-full object-contain rounded sm:rounded-md shadow-2xl"
+                  wrapperClassName="flex items-center justify-center w-full h-full"
+                />
+              )}
 
               {/* Prev / Next on Image */}
               <button
@@ -435,9 +524,10 @@ function GalleryPage() {
                   if (idx > 0) setLightboxPhoto(list[idx - 1] as any);
                 }}
                 disabled={paginated.items.findIndex((p: any) => p.id === lightboxPhoto.id || p.url === lightboxPhoto.url) <= 0}
-                className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-black/70 p-2 text-white hover:bg-black disabled:opacity-30 transition-opacity"
+                className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 rounded-full bg-black/65 p-1.5 sm:p-2 text-white backdrop-blur-sm hover:bg-black disabled:opacity-30 transition-opacity cursor-pointer"
+                aria-label="Previous Photo"
               >
-                <ChevronLeft className="size-5" />
+                <ChevronLeft className="size-4 sm:size-5" />
               </button>
 
               <button
@@ -453,49 +543,54 @@ function GalleryPage() {
                   paginated.items.findIndex((p: any) => p.id === lightboxPhoto.id || p.url === lightboxPhoto.url) >=
                   paginated.items.length - 1
                 }
-                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-black/70 p-2 text-white hover:bg-black disabled:opacity-30 transition-opacity"
+                className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 rounded-full bg-black/65 p-1.5 sm:p-2 text-white backdrop-blur-sm hover:bg-black disabled:opacity-30 transition-opacity cursor-pointer"
+                aria-label="Next Photo"
               >
-                <ChevronRight className="size-5" />
+                <ChevronRight className="size-4 sm:size-5" />
               </button>
             </div>
 
             {/* Right: Rich Architectural Details */}
-            <div className="w-full lg:w-96 p-6 flex flex-col justify-between space-y-5 bg-card border-t lg:border-t-0 lg:border-l border-border overflow-y-auto max-h-[40vh] lg:max-h-[88vh]">
+            <div className="w-full lg:w-96 p-4 sm:p-6 pb-8 lg:pb-6 flex flex-col justify-between gap-4 sm:gap-5 bg-card border-t lg:border-t-0 lg:border-l border-border lg:overflow-y-auto lg:max-h-[88vh]">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-accent font-medium">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-accent font-medium truncate">
                     {lightboxPhoto.category}
                   </span>
-                  <span className="font-mono text-[10px] text-muted-foreground">
+                  <span className="font-mono text-[10px] text-muted-foreground shrink-0">
                     Photo {Math.max(1, paginated.items.findIndex((p: any) => p.id === lightboxPhoto.id || p.url === lightboxPhoto.url) + 1)} / {paginated.items.length}
                   </span>
                 </div>
 
-                <h2 className="mt-3 font-display text-xl sm:text-2xl font-normal text-foreground leading-snug">
-                  {lightboxPhoto.title}
-                </h2>
+                <div className="flex items-start justify-between gap-3 mt-2 sm:mt-3">
+                  <h2 className="font-display text-lg sm:text-2xl font-normal text-foreground leading-snug">
+                    {lightboxPhoto.title}
+                  </h2>
+                  <FavoriteButton
+                    photo={lightboxPhoto}
+                    variant="circle"
+                    className="hidden lg:inline-flex size-9 shrink-0"
+                    iconClassName="size-4"
+                  />
+                </div>
 
                 <p className="text-xs text-accent font-medium mt-1">
                   {lightboxPhoto.projectTitle} · {lightboxPhoto.location}
                 </p>
 
-                <div className="mt-4 border-t border-border/70 pt-4 space-y-3">
+                <div className="mt-3 sm:mt-4 border-t border-border/70 pt-3 sm:pt-4 space-y-2.5 sm:space-y-3">
                   <p className="text-xs text-muted-foreground leading-relaxed">
                     {lightboxPhoto.caption}
                   </p>
 
-                  <div className="space-y-2 pt-2 text-[11px] text-muted-foreground font-mono">
-                    <div className="flex items-center justify-between border-b border-border/40 pb-1.5">
-                      <span>Space Typology:</span>
-                      <span className="text-foreground">{lightboxPhoto.category}</span>
+                  <div className="space-y-2 pt-1 sm:pt-2 text-[11px] text-muted-foreground font-mono">
+                    <div className="flex items-center justify-between gap-4 border-b border-border/40 pb-1.5">
+                      <span className="shrink-0">Space Typology:</span>
+                      <span className="text-foreground text-right truncate">{lightboxPhoto.category}</span>
                     </div>
-                    <div className="flex items-center justify-between border-b border-border/40 pb-1.5">
-                      <span>Project Code:</span>
-                      <span className="text-foreground">{lightboxPhoto.projectCode}</span>
-                    </div>
-                    <div className="flex items-center justify-between border-b border-border/40 pb-1.5">
-                      <span>Studio Practice:</span>
-                      <span className="text-foreground">Right-Angle-Design-Studio</span>
+                    <div className="flex items-center justify-between gap-4 border-b border-border/40 pb-1.5">
+                      <span className="shrink-0">Studio Practice:</span>
+                      <span className="text-foreground text-right truncate">Right-Angle-Design-Studio</span>
                     </div>
                   </div>
 
@@ -525,13 +620,7 @@ function GalleryPage() {
                   <ArrowRight className="size-3.5" />
                 </Link>
 
-                <Link
-                  to="/portfolio"
-                  className="w-full inline-flex items-center justify-center gap-2 rounded border border-border bg-card px-4 py-2.5 text-xs text-foreground hover:border-accent hover:text-accent transition-colors"
-                >
-                  <span>Explore Studio Portfolio</span>
-                  <ArrowRight className="size-3" />
-                </Link>
+
               </div>
             </div>
           </div>
@@ -559,37 +648,43 @@ function PhotoCardItem({
         onClick={onOpenLightbox}
         className={cn(
           "relative overflow-hidden cursor-pointer w-full bg-muted/20",
-          aspectRatio ? aspectRatio : "",
+          aspectRatio ? aspectRatio : isVideoMedia(photo) ? "aspect-[4/3]" : "",
         )}
       >
-        <DriveImage
-          src={photo.url || photo.thumbnailUrl}
-          driveId={photo.id}
-          fallbackUrls={[photo.thumbnailUrl, photo.driveViewUrl]}
-          alt={photo.title}
-          className={cn(
-            "w-full transition-transform duration-700 ease-out group-hover:scale-105",
-            aspectRatio ? "size-full object-cover" : "w-full h-auto block",
-          )}
-          wrapperClassName={cn("w-full", aspectRatio ? "size-full" : "")}
-        />
+        {isVideoMedia(photo) ? (
+          <DriveVideoThumbnail media={photo} />
+        ) : (
+          <DriveImage
+            src={photo.url || photo.thumbnailUrl}
+            driveId={photo.id}
+            fallbackUrls={[photo.thumbnailUrl, photo.driveViewUrl]}
+            alt={photo.title}
+            className={cn(
+              "w-full transition-transform duration-700 ease-out group-hover:scale-105",
+              aspectRatio ? "size-full object-cover" : "w-full h-auto block",
+            )}
+            wrapperClassName={cn("w-full", aspectRatio ? "size-full" : "")}
+          />
+        )}
         {/* Subtle dark gradient overlay - revealed on hover so full photo clarity is preserved */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
 
         {/* Top Badges */}
-        <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
-          <span className="rounded bg-black/70 backdrop-blur-md px-2 py-0.5 text-[10px] text-white font-medium">
-            {photo.category}
-          </span>
-          <span className="rounded bg-black/60 backdrop-blur-md px-2 py-0.5 text-[9px] font-mono text-white/80">
-            #{photo.index}
-          </span>
+        <div className="absolute top-3 left-3 right-3 flex items-center justify-end pointer-events-none z-10">
+          <div className="flex items-center gap-1.5 pointer-events-auto">
+            <FavoriteButton
+              photo={photo}
+              variant="circle"
+              className="size-7 sm:size-8"
+              iconClassName="size-3.5"
+            />
+          </div>
         </div>
 
         {/* Center Hover Action */}
         <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
           <span className="rounded bg-black/75 backdrop-blur-md px-3.5 py-1.5 text-xs text-white flex items-center gap-1.5 border border-white/20 shadow-lg">
-            <Eye className="size-3.5 text-accent" /> Inspect Photo
+            <Eye className="size-3.5 text-accent" /> {isVideoMedia(photo) ? "Play Video" : "Inspect Photo"}
           </span>
         </div>
 
@@ -630,9 +725,6 @@ function PhotoCardItem({
           >
             <span>Inspect Spatial View</span>
           </button>
-          <span className="font-mono text-[10px] text-muted-foreground uppercase">
-            {photo.projectCode}
-          </span>
         </div>
       </div>
     </div>

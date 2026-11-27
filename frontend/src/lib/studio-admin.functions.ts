@@ -272,6 +272,10 @@ export async function deleteStudioMedia({ data }: { data: { id: string } }) {
 }
 export const deleteStudioMediaAsset = deleteStudioMedia;
 
+export async function bulkDeleteStudioMediaAssets({ data }: { data: { ids: string[] } }) {
+  return mediaService.bulkDelete(data.ids);
+}
+
 // 6. Quotations
 export async function listStudioQuotations(params?: any) {
   const items = await financeService.listQuotations(params);

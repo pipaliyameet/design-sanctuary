@@ -80,7 +80,6 @@ export function QuickActionModal({
     title: "",
     description: "",
     url: GOOGLE_DRIVE_PHOTOS[0]?.url || "",
-    tags: "Living Room, Travertine",
     visibility: "website" as const,
   });
 
@@ -116,7 +115,6 @@ export function QuickActionModal({
         await uploadStudioMedia({
           data: {
             ...mediaForm,
-            tags: mediaForm.tags.split(",").map((t) => t.trim()),
           },
         });
         toast.success(`Media asset "${mediaForm.title}" saved to library.`);

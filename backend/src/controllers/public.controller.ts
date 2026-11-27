@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import { getCollection } from "../config/database.js";
+import { getManagedMediaCategories } from "./mediaCategory.controller.js";
 import {
   CaseStudyDoc,
   JournalPostDoc,
@@ -52,9 +53,9 @@ function setCached<T>(key: string, data: T) {
 
 const enquirySchema = z.object({
   name: z.string().trim().min(2, "Name is required"),
-  email: z.string().trim().optional().nullable().default(""),
   phone: z.string().trim().optional().nullable().default(""),
   contact: z.string().trim().optional().nullable(),
+  email: z.string().trim().optional().nullable().default(""),
   city: z.string().optional().nullable(),
   spaceType: z.string().optional().nullable(),
   projectType: z.string().optional().nullable(),
@@ -65,14 +66,12 @@ const enquirySchema = z.object({
   message: z.string().optional().nullable(),
 }).refine(
   (data) => {
-    const hasEmail = Boolean(data.email && data.email.includes("@"));
-    const hasPhone = Boolean(data.phone && data.phone.length >= 6);
-    const hasContact = Boolean(data.contact && data.contact.length >= 5);
-    return hasEmail || hasPhone || hasContact;
+    const rawDigits = (data.phone || data.contact || "").replace(/\D/g, "");
+    return rawDigits.length >= 7;
   },
   {
-    message: "Please provide a valid phone number or email address.",
-    path: ["contact"],
+    message: "A valid phone number is required so our studio team can connect directly with you.",
+    path: ["phone"],
   }
 );
 
@@ -205,8 +204,11 @@ export async function getHomeData(req: Request, res: Response, next: NextFunctio
       atmospherePhoto: unwrapStr(settingsMap.atmospherePhoto, "https://lh3.googleusercontent.com/d/18ZSfvj53ZvlAwj7l6-7la5FHHXcbadWg"),
       beforePhoto: unwrapStr(settingsMap.beforePhoto, "https://lh3.googleusercontent.com/d/1YXSBTgbi5JUhDBtEQzQALMB_e3PAGd8r"),
       afterPhoto: unwrapStr(settingsMap.afterPhoto, "https://lh3.googleusercontent.com/d/1Du9bv87hjZ8ySVHnckG5lSL1xQjvxogE"),
-      ctaText: unwrapStr(settingsMap.ctaText, "View Projects"),
-      ctaLink: unwrapStr(settingsMap.ctaLink, "/portfolio"),
+      ctaText: unwrapStr(settingsMap.ctaText, "View Gallery"),
+      ctaLink: (() => {
+        const val = unwrapStr(settingsMap.ctaLink, "/gallery");
+        return val.startsWith("/portfolio") ? "/gallery" : val;
+      })(),
       ribbonText1: unwrapStr(settingsMap.ribbonText1, "Mumbai · Bengaluru · Pan India · 12+ Years Practice"),
       ribbonText2: unwrapStr(settingsMap.ribbonText2, "28+ Architectural Commissions · Single-Source Turnkey Accountability"),
       statementTitle: unwrapStr(
@@ -259,6 +261,12 @@ export async function getHomeData(req: Request, res: Response, next: NextFunctio
       spotlightProjectSlug: settingsMap.spotlightProjectSlug || "altamount-penthouse",
       spotlightPhoto: unwrapStr(settingsMap.spotlightPhoto, ""),
       architecturalFilms: Array.isArray(settingsMap.architecturalFilms) && settingsMap.architecturalFilms.length > 0 ? settingsMap.architecturalFilms : undefined,
+      heroSlides: Array.isArray(settingsMap.heroSlides) && settingsMap.heroSlides.length > 0 ? settingsMap.heroSlides : undefined,
+      offerings: Array.isArray(settingsMap.offerings) && settingsMap.offerings.length > 0 ? settingsMap.offerings : undefined,
+      designIdeas: settingsMap.designIdeas || undefined,
+      deliveredHomes: Array.isArray(settingsMap.deliveredHomes) && settingsMap.deliveredHomes.length > 0 ? settingsMap.deliveredHomes : undefined,
+      guarantees: Array.isArray(settingsMap.guarantees) && settingsMap.guarantees.length > 0 ? settingsMap.guarantees : undefined,
+      articles: Array.isArray(settingsMap.articles) && settingsMap.articles.length > 0 ? settingsMap.articles : undefined,
       showServices: settingsMap.showServices !== false,
       showProcess: settingsMap.showProcess !== false,
       showTestimonials: settingsMap.showTestimonials !== false,
@@ -510,7 +518,8 @@ export async function getJournalPost(req: Request, res: Response, next: NextFunc
 
 export async function createEnquiry(req: Request, res: Response, next: NextFunction) {
   try {
-    const parsed = enquirySchema.parse(req.body);
+    const rawBody = req.body?.data && typeof req.body.data === "object" ? req.body.data : req.body;
+    const parsed = enquirySchema.parse(rawBody);
     const enquiryCol = await getCollection<EnquiryDoc>("enquiries");
 
     let finalEmail = parsed.email || "";
@@ -523,23 +532,32 @@ export async function createEnquiry(req: Request, res: Response, next: NextFunct
       }
     }
 
+    const briefText = (parsed.message || parsed.notes || "").trim();
+    const cityOrLocation = (parsed.city || "").trim() || null;
+
     const doc: EnquiryDoc = {
       name: parsed.name,
       email: finalEmail || "not-provided@client.com",
-      phone: finalPhone || "Not provided",
-      city: parsed.city || null,
+      phone: finalPhone || (parsed.contact && !parsed.contact.includes("@") ? parsed.contact : "Not provided"),
+      contact: parsed.contact || (finalPhone || finalEmail),
+      city: cityOrLocation,
+      preferredLocation: cityOrLocation,
       spaceType: parsed.spaceType || parsed.projectType || null,
       scope: parsed.scope || null,
       budgetBand: parsed.budgetBand || null,
       estimatedTimeline: parsed.estimatedTimeline || null,
-      notes: parsed.notes || parsed.message || null,
+      notes: parsed.notes || (cityOrLocation ? `[Location: ${cityOrLocation}] ${briefText}`.trim() : briefText || null),
+      message: briefText || null,
       status: "new",
+      source: "website_brief_form",
+      userId: (req as any).user?.userId || null,
+      userEmail: (req as any).user?.email || null,
       createdAt: new Date(),
       updatedAt: new Date(),
     };
 
     const result = await enquiryCol.insertOne(doc);
-    return sendSuccess(res, { id: String(result.insertedId) }, "Enquiry submitted successfully.", 201);
+    return sendSuccess(res, { id: String(result.insertedId), ...doc }, "Enquiry submitted successfully.", 201);
   } catch (err) {
     next(err);
   }
@@ -558,28 +576,44 @@ export async function listPublicMedia(req: Request, res: Response, next: NextFun
 
     const mediaCol = await getCollection<MediaDoc>("media");
 
-    const query: Record<string, any> = {
-      visibility: { $in: ["website", "client_only"] },
-    };
+    const andConditions: Record<string, any>[] = [
+      { visibility: { $in: ["website", "client_only"] } },
+    ];
 
     if (category && typeof category === "string" && category.toLowerCase() !== "all") {
-      query.category = category;
+      const catLower = category.trim().toLowerCase();
+      if (catLower === "videos" || catLower === "video") {
+        andConditions.push({
+          $or: [
+            { category: { $regex: /^videos?$/i } },
+            { mediaType: "video" },
+            { mimeType: { $regex: /^video\//i } },
+          ],
+        });
+      } else {
+        andConditions.push({ category });
+      }
     }
 
     if (tag && typeof tag === "string" && tag.toLowerCase() !== "all") {
-      query.tags = tag;
+      andConditions.push({ tags: tag });
     }
 
     if (search && typeof search === "string" && search.trim()) {
       const s = search.trim();
-      query.$or = [
-        { title: { $regex: s, $options: "i" } },
-        { caption: { $regex: s, $options: "i" } },
-        { projectTitle: { $regex: s, $options: "i" } },
-        { tags: { $regex: s, $options: "i" } },
-        { fileName: { $regex: s, $options: "i" } },
-      ];
+      andConditions.push({
+        $or: [
+          { title: { $regex: s, $options: "i" } },
+          { caption: { $regex: s, $options: "i" } },
+          { projectTitle: { $regex: s, $options: "i" } },
+          { tags: { $regex: s, $options: "i" } },
+          { fileName: { $regex: s, $options: "i" } },
+        ],
+      });
     }
+
+    const query: Record<string, any> =
+      andConditions.length === 1 ? andConditions[0]! : { $and: andConditions };
 
     const allItems = await mediaCol.find(query).sort({ homepageOrder: 1, sortOrder: 1, createdAt: -1 }).toArray();
 
@@ -610,27 +644,44 @@ export async function listPublicMedia(req: Request, res: Response, next: NextFun
     const skip = (pageNum - 1) * limitNum;
     const paginatedItems = uniqueItems.slice(skip, skip + limitNum);
 
-    const allDocs = await mediaCol.find({ visibility: { $in: ["website", "client_only"] } } as any).project({ category: 1, tags: 1 }).toArray();
+    const [allDocs, managedCatsData] = await Promise.all([
+      mediaCol.find({ visibility: { $in: ["website", "client_only"] } } as any).project({ category: 1, tags: 1 }).toArray(),
+      getManagedMediaCategories().catch(() => ({ categories: [], uncategorizedCount: 0 })),
+    ]);
 
-    const allCategories = ["All", ...Array.from(new Set(allDocs.map((d: any) => d.category).filter(Boolean)))];
+    const managedCatNames = managedCatsData.categories.map((c: any) => c.name).filter(Boolean);
+    const allCategories = [
+      "All",
+      ...(managedCatNames.length > 0
+        ? managedCatNames
+        : Array.from(new Set(allDocs.map((d: any) => d.category).filter(Boolean)))),
+    ];
     const allTags = ["All", ...Array.from(new Set(allDocs.flatMap((d: any) => d.tags || []).filter((t: string) => t && t !== "Google Drive Vault")))];
 
     const formattedItems = paginatedItems.map((m: any, idx: number) => {
       const cleanDriveId = m.driveFileId
         ? String(m.driveFileId).replace(/^drive_media_/, "").trim()
         : (m._id ? String(m._id).replace(/^drive_media_/, "").trim() : "");
+      const isVid =
+        m.mediaType === "video" ||
+        (typeof m.mimeType === "string" && m.mimeType.startsWith("video/")) ||
+        (typeof m.fileName === "string" && /\.(mp4|mov|webm|m4v|3gp|mkv)$/i.test(m.fileName));
       return {
         id: cleanDriveId || String(m._id),
         _id: String(m._id),
         driveFileId: cleanDriveId,
+        fileName: m.fileName || "",
+        mediaType: isVid ? "video" : m.mediaType || "image",
+        mimeType: m.mimeType || (isVid ? "video/mp4" : "image/jpeg"),
+        streamUrl: isVid && cleanDriveId ? `/api/media/stream-video/${cleanDriveId}` : undefined,
         url: m.driveUrl || (cleanDriveId ? `https://lh3.googleusercontent.com/d/${cleanDriveId}` : ""),
         thumbnailUrl:
           m.thumbnailUrl ||
           m.driveUrl ||
           (cleanDriveId ? `https://drive.google.com/thumbnail?id=${cleanDriveId}&sz=w800` : ""),
-        title: m.caption || m.fileName || `Architectural Work #${idx + 1}`,
+        title: m.title || m.caption || m.fileName || `Architectural Work #${idx + 1}`,
         caption: m.alt || m.caption || "",
-        category: m.category || "Living & Salon",
+        category: m.category || (isVid ? "Videos" : "Living & Salon"),
         projectId: m.projectId || "altamount-penthouse",
         projectTitle: m.projectTitle || "The Altamount Penthouse",
         tags: m.tags || [],

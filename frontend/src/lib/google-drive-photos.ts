@@ -1,5 +1,6 @@
 import rawDriveData from "./google-drive-photos-data.json";
 import { publicService } from "../services/public.service";
+import { getVideoStreamUrl, resolveVideoStreamUrl } from "./google-drive-videos";
 
 export interface GoogleDrivePhoto {
   id: string;
@@ -18,6 +19,49 @@ export interface GoogleDrivePhoto {
   tags: string[];
   size?: number;
   uploadedAt?: string;
+  mediaType?: "image" | "video" | string;
+  mimeType?: string;
+  streamUrl?: string;
+}
+
+const VIDEO_EXTENSION_REGEX = /\.(mp4|mov|webm|m4v|3gp|mkv|avi)(\?|#|$)/i;
+
+export function isVideoMedia(item?: {
+  mediaType?: string | null;
+  mimeType?: string | null;
+  fileName?: string | null;
+  url?: string | null;
+  streamUrl?: string | null;
+  category?: string | null;
+} | null): boolean {
+  if (!item) return false;
+  if (item.mediaType === "video") return true;
+  if (typeof item.mimeType === "string" && item.mimeType.toLowerCase().startsWith("video/")) return true;
+  if (typeof item.streamUrl === "string" && item.streamUrl.includes("/stream-video/")) return true;
+  if (typeof item.fileName === "string" && VIDEO_EXTENSION_REGEX.test(item.fileName)) return true;
+  if (typeof item.url === "string" && VIDEO_EXTENSION_REGEX.test(item.url)) return true;
+  return false;
+}
+
+export function resolveMediaVideoUrl(item?: {
+  id?: string | null;
+  driveFileId?: string | null;
+  streamUrl?: string | null;
+  url?: string | null;
+} | null): string {
+  if (!item) return "";
+  if (item.streamUrl) {
+    if (item.streamUrl.startsWith("/api/media/stream-video/")) {
+      const id = item.streamUrl.split("/stream-video/").pop() || "";
+      return getVideoStreamUrl(id);
+    }
+    return item.streamUrl;
+  }
+  const driveId = (item.driveFileId || item.id || "").replace(/^drive_media_/, "").trim();
+  if (item.url && (item.url.includes("/api/media/local/") || item.url.startsWith("/videos/"))) {
+    return item.url;
+  }
+  return resolveVideoStreamUrl(driveId || undefined, item.url || undefined);
 }
 
 export const PUBLIC_DRIVE_FOLDER_ID = "1ix9RDbXHK0JVqsxPyfxYL8M1bCdHdBze";
@@ -119,6 +163,7 @@ export const PHOTO_CATEGORIES = [
   "Courtyard & Terraces",
   "Bath & Spa Sanctuary",
   "Bespoke Materials & Lighting",
+  "Videos",
 ] as const;
 
 export interface PhotoFilterParams {
@@ -171,8 +216,14 @@ export function getPaginatedGoogleDrivePhotos(
 
   let filtered = sourceList.filter((photo) => {
     // Category match
-    if (category && category !== "All" && photo.category !== category) {
-      return false;
+    if (category && category !== "All") {
+      if (category.toLowerCase() === "videos" || category.toLowerCase() === "video") {
+        if (!isVideoMedia(photo) && photo.category.toLowerCase() !== "videos") {
+          return false;
+        }
+      } else if (photo.category !== category) {
+        return false;
+      }
     }
 
     // Tag match
@@ -269,10 +320,10 @@ export async function getPublicGalleryPhotos(
             fileName: item.fileName || item.title || "",
             title: item.title || item.caption || `Architectural Work #${idx + 1}`,
             caption: item.caption || item.description || item.title || "",
-            category: item.category || "Living & Salon",
+            category: item.category || (item.mediaType === "video" ? "Videos" : "Living & Salon"),
             projectId: item.projectId || "altamount-penthouse",
             projectTitle: item.projectTitle || "The Altamount Penthouse",
-            projectCode: item.projectCode || "RA-01",
+            projectCode: item.projectCode || "RA-ARC",
             location: item.location || "Mumbai",
             url: item.url || (cleanId ? `https://lh3.googleusercontent.com/d/${cleanId}` : ""),
             thumbnailUrl:
@@ -283,6 +334,9 @@ export async function getPublicGalleryPhotos(
             tags: Array.isArray(item.tags) ? item.tags : [],
             size: item.size,
             uploadedAt: item.createdAt,
+            mediaType: item.mediaType,
+            mimeType: item.mimeType,
+            streamUrl: item.streamUrl,
           };
         }),
         total: res.total !== undefined ? res.total : distinctItems.length,

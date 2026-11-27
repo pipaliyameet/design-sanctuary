@@ -3,18 +3,32 @@ import { Readable } from "stream";
 import { env } from "../config/env.js";
 
 let driveClient: ReturnType<typeof google.drive> | null = null;
+let cachedOAuthDriveClient: ReturnType<typeof google.drive> | null = null;
+let cachedSaDriveClient: ReturnType<typeof google.drive> | null = null;
 const folderCache = new Map<string, string>();
+const inFlightFolderPromises = new Map<string, Promise<string>>();
+let cachedVerifiedRootParent: { rootId: string; validParent: string } | null = null;
+let inFlightRootVerifyPromise: Promise<string> | null = null;
 
 export function resetGoogleDriveClient() {
   driveClient = null;
+  cachedOAuthDriveClient = null;
+  cachedSaDriveClient = null;
   folderCache.clear();
+  inFlightFolderPromises.clear();
+  cachedVerifiedRootParent = null;
+  inFlightRootVerifyPromise = null;
 }
 
 /**
- * Initializes an OAuth 2.0 Google Drive client using personal account credentials.
- * OAuth provides the user's actual personal Drive storage quota (15GB+).
+ * Initializes (and caches) an OAuth 2.0 Google Drive client using personal account credentials.
+ * Reusing the singleton client keeps the OAuth2 access_token warm across uploads instead of
+ * requesting a new token from oauth2.googleapis.com on every file.
  */
 export function getOAuthDriveClient(): ReturnType<typeof google.drive> | null {
+  if (cachedOAuthDriveClient) {
+    return cachedOAuthDriveClient;
+  }
   const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN } = env;
   if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET || !GOOGLE_REFRESH_TOKEN) {
     return null;
@@ -22,7 +36,8 @@ export function getOAuthDriveClient(): ReturnType<typeof google.drive> | null {
   try {
     const oauth2Client = new google.auth.OAuth2(GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET);
     oauth2Client.setCredentials({ refresh_token: GOOGLE_REFRESH_TOKEN });
-    return google.drive({ version: "v3", auth: oauth2Client });
+    cachedOAuthDriveClient = google.drive({ version: "v3", auth: oauth2Client });
+    return cachedOAuthDriveClient;
   } catch (err: any) {
     console.warn("[Google Drive] Failed to initialize OAuth2 client:", err?.message);
     return null;
@@ -30,9 +45,12 @@ export function getOAuthDriveClient(): ReturnType<typeof google.drive> | null {
 }
 
 /**
- * Initializes a Service Account JWT Google Drive client.
+ * Initializes (and caches) a Service Account JWT Google Drive client.
  */
 export function getServiceAccountDriveClient(): ReturnType<typeof google.drive> | null {
+  if (cachedSaDriveClient) {
+    return cachedSaDriveClient;
+  }
   const { GOOGLE_CLIENT_EMAIL, GOOGLE_PRIVATE_KEY, GOOGLE_PROJECT_ID } = env;
   if (!GOOGLE_CLIENT_EMAIL || !GOOGLE_PRIVATE_KEY) {
     return null;
@@ -55,7 +73,8 @@ export function getServiceAccountDriveClient(): ReturnType<typeof google.drive> 
       projectId: GOOGLE_PROJECT_ID || undefined,
     });
 
-    return google.drive({ version: "v3", auth });
+    cachedSaDriveClient = google.drive({ version: "v3", auth });
+    return cachedSaDriveClient;
   } catch (err: any) {
     console.warn("[Google Drive] Failed to initialize Service Account client:", err?.message);
     return null;
@@ -100,14 +119,27 @@ export function getGoogleDriveClient(): ReturnType<typeof google.drive> | null {
   return null;
 }
 
+export interface DriveStorageQuota {
+  limitBytes: number | null;
+  usageBytes: number;
+  usageInDriveBytes: number;
+  usageInDriveTrashBytes: number;
+  freeBytes: number | null;
+  usedPercent: number | null;
+  isUnlimited: boolean;
+  accountEmail?: string | null;
+}
+
 /**
- * Checks whether Google Drive credentials are configured and validates root folder access.
+ * Checks whether Google Drive credentials are configured, validates root folder access,
+ * and returns live Google Drive storage quota metrics.
  */
 export async function checkGoogleDriveHealth(): Promise<{
   isConfigured: boolean;
   rootFolderId: string;
   clientEmail: string | null;
   canEdit: boolean;
+  storageQuota?: DriveStorageQuota | null;
   error?: string;
 }> {
   const rootFolderId = env.GOOGLE_DRIVE_ROOT_FOLDER_ID;
@@ -120,36 +152,71 @@ export async function checkGoogleDriveHealth(): Promise<{
       rootFolderId,
       clientEmail,
       canEdit: false,
+      storageQuota: null,
       error: "Google Drive credentials (OAuth 2.0 or Service Account) are missing in environment.",
     };
   }
 
-  try {
-    const res = await drive.files.get({
+  const [folderRes, aboutRes] = await Promise.allSettled([
+    drive.files.get({
       fileId: rootFolderId,
       fields: "id, name, mimeType, capabilities",
       supportsAllDrives: true,
-    });
+    }),
+    drive.about.get({
+      fields: "storageQuota, user(displayName, emailAddress)",
+    }),
+  ]);
 
-    const canEdit = res.data.capabilities?.canAddChildren ?? false;
+  let storageQuota: DriveStorageQuota | null = null;
+  if (aboutRes.status === "fulfilled") {
+    const q = aboutRes.value.data.storageQuota;
+    if (q) {
+      const limitBytes = q.limit ? Number(q.limit) : null;
+      const usageBytes = Number(q.usage || 0);
+      const usageInDriveBytes = Number(q.usageInDrive || 0);
+      const usageInDriveTrashBytes = Number(q.usageInDriveTrash || 0);
+      const isUnlimited = !limitBytes || limitBytes <= 0;
+      const freeBytes = !isUnlimited && limitBytes !== null ? Math.max(0, limitBytes - usageBytes) : null;
+      const usedPercent =
+        !isUnlimited && limitBytes ? Math.min(100, Math.round((usageBytes / limitBytes) * 1000) / 10) : null;
+
+      storageQuota = {
+        limitBytes,
+        usageBytes,
+        usageInDriveBytes,
+        usageInDriveTrashBytes,
+        freeBytes,
+        usedPercent,
+        isUnlimited,
+        accountEmail: aboutRes.value.data.user?.emailAddress || null,
+      };
+    }
+  }
+
+  if (folderRes.status === "fulfilled") {
+    const canEdit = folderRes.value.data.capabilities?.canAddChildren ?? false;
     return {
       isConfigured: true,
       rootFolderId,
       clientEmail,
       canEdit,
-    };
-  } catch (err: any) {
-    const errMsg = err?.message || String(err);
-    return {
-      isConfigured: true,
-      rootFolderId,
-      clientEmail,
-      canEdit: false,
-      error: errMsg.includes("insufficientParentPermissions") || errMsg.includes("403")
-        ? `Google account needs 'Editor' permission on Google Drive folder ${rootFolderId}.`
-        : `Google Drive folder access note: ${errMsg}`,
+      storageQuota,
     };
   }
+
+  const err: any = folderRes.reason;
+  const errMsg = err?.message || String(err);
+  return {
+    isConfigured: true,
+    rootFolderId,
+    clientEmail,
+    canEdit: false,
+    storageQuota,
+    error: errMsg.includes("insufficientParentPermissions") || errMsg.includes("403")
+      ? `Google account needs 'Editor' permission on Google Drive folder ${rootFolderId}.`
+      : `Google Drive folder access note: ${errMsg}`,
+  };
 }
 
 /**
@@ -168,45 +235,107 @@ export async function getOrCreateDriveFolder(
     return folderCache.get(cacheKey)!;
   }
 
-  try {
-    const safeName = folderName.replace(/'/g, "\\'");
-    const parentQuery = parentFolderId === "root" ? "'root' in parents" : `'${parentFolderId}' in parents`;
-    const query = `${parentQuery} and name = '${safeName}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`;
-
-    const listRes = await drive.files.list({
-      q: query,
-      fields: "files(id, name)",
-      spaces: "drive",
-      supportsAllDrives: true,
-      includeItemsFromAllDrives: true,
-    });
-
-    const existing = listRes.data.files?.[0];
-    if (existing?.id) {
-      folderCache.set(cacheKey, existing.id);
-      return existing.id;
-    }
-
-    const parents = parentFolderId && parentFolderId !== "root" ? [parentFolderId] : undefined;
-    const createRes = await drive.files.create({
-      requestBody: {
-        name: folderName,
-        mimeType: "application/vnd.google-apps.folder",
-        parents,
-      },
-      fields: "id, name",
-      supportsAllDrives: true,
-    });
-
-    if (createRes.data.id) {
-      folderCache.set(cacheKey, createRes.data.id);
-      return createRes.data.id;
-    }
-  } catch (err: any) {
-    console.warn(`[Google Drive] Could not create folder '${folderName}' under '${parentFolderId}':`, err?.message);
+  // Deduplicate concurrent lookups/creates for the exact same folder
+  if (inFlightFolderPromises.has(cacheKey)) {
+    return inFlightFolderPromises.get(cacheKey)!;
   }
 
-  return parentFolderId;
+  const lookupPromise = (async () => {
+    try {
+      const safeName = folderName.replace(/'/g, "\\'");
+      const parentQuery = parentFolderId === "root" ? "'root' in parents" : `'${parentFolderId}' in parents`;
+      const query = `${parentQuery} and name = '${safeName}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`;
+
+      const listRes = await drive.files.list({
+        q: query,
+        fields: "files(id, name)",
+        spaces: "drive",
+        supportsAllDrives: true,
+        includeItemsFromAllDrives: true,
+      });
+
+      const existing = listRes.data.files?.[0];
+      if (existing?.id) {
+        folderCache.set(cacheKey, existing.id);
+        return existing.id;
+      }
+
+      const parents = parentFolderId && parentFolderId !== "root" ? [parentFolderId] : undefined;
+      const createRes = await drive.files.create({
+        requestBody: {
+          name: folderName,
+          mimeType: "application/vnd.google-apps.folder",
+          parents,
+        },
+        fields: "id, name",
+        supportsAllDrives: true,
+      });
+
+      if (createRes.data.id) {
+        folderCache.set(cacheKey, createRes.data.id);
+        return createRes.data.id;
+      }
+    } catch (err: any) {
+      console.warn(`[Google Drive] Could not create folder '${folderName}' under '${parentFolderId}':`, err?.message);
+    }
+
+    return parentFolderId;
+  })().finally(() => {
+    inFlightFolderPromises.delete(cacheKey);
+  });
+
+  inFlightFolderPromises.set(cacheKey, lookupPromise);
+  return lookupPromise;
+}
+
+async function getVerifiedRootParent(
+  rootId: string,
+  drive: ReturnType<typeof google.drive>,
+): Promise<string> {
+  if (cachedVerifiedRootParent && cachedVerifiedRootParent.rootId === rootId) {
+    return cachedVerifiedRootParent.validParent;
+  }
+
+  if (inFlightRootVerifyPromise) {
+    return inFlightRootVerifyPromise;
+  }
+
+  inFlightRootVerifyPromise = (async () => {
+    let validParent = rootId;
+    try {
+      await drive.files.get({
+        fileId: rootId,
+        fields: "id, name",
+        supportsAllDrives: true,
+      });
+      cachedVerifiedRootParent = { rootId, validParent };
+      return validParent;
+    } catch (err: any) {
+      console.warn(`[Google Drive] Configured root folder (${rootId}) is not accessible: ${err?.message}. Checking fallback folders...`);
+      const candidates = ["1ix9RDbXHK0JVqsxPyfxYL8M1bCdHdBze", "root"];
+      validParent = "root";
+      for (const cand of candidates) {
+        if (cand === "root") {
+          validParent = "root";
+          break;
+        }
+        try {
+          await drive.files.get({ fileId: cand, fields: "id", supportsAllDrives: true });
+          validParent = cand;
+          console.log(`[Google Drive] Using accessible fallback folder: ${cand}`);
+          break;
+        } catch {
+          // try next candidate
+        }
+      }
+      // Do not cache fallback if root verification failed transiently (e.g. invalid_grant)
+      return validParent;
+    }
+  })().finally(() => {
+    inFlightRootVerifyPromise = null;
+  });
+
+  return inFlightRootVerifyPromise;
 }
 
 /**
@@ -222,33 +351,7 @@ export async function resolveTargetFolder(params: {
   const drive = params.driveClient || getGoogleDriveClient();
   if (!drive) return rootId;
 
-  // Verify whether root folder is reachable, otherwise fallback to known alternatives or 'root'
-  let validParent = rootId;
-  try {
-    await drive.files.get({
-      fileId: rootId,
-      fields: "id, name",
-      supportsAllDrives: true,
-    });
-  } catch (err: any) {
-    console.warn(`[Google Drive] Configured root folder (${rootId}) is not accessible: ${err?.message}. Checking fallback folders...`);
-    const candidates = ["1ix9RDbXHK0JVqsxPyfxYL8M1bCdHdBze", "root"];
-    validParent = "root";
-    for (const cand of candidates) {
-      if (cand === "root") {
-        validParent = "root";
-        break;
-      }
-      try {
-        await drive.files.get({ fileId: cand, fields: "id", supportsAllDrives: true });
-        validParent = cand;
-        console.log(`[Google Drive] Using accessible fallback folder: ${cand}`);
-        break;
-      } catch {
-        // try next candidate
-      }
-    }
-  }
+  const validParent = await getVerifiedRootParent(rootId, drive);
 
   try {
     if (params.projectTitle && params.projectTitle.trim()) {
@@ -391,85 +494,18 @@ export async function uploadFileToDrive(params: {
   }
 
   const errMsg = lastError?.message || String(lastError);
-  console.warn(
-    `[Google Drive Storage Warning] Google Drive storage/authentication rejected upload (${errMsg}). Activating high-speed local vault storage fallback so upload succeeds immediately...`,
+  console.error(`[Google Drive Upload Error] All upload attempts to Google Drive failed: ${errMsg}`);
+  throw new Error(
+    `Google Drive upload failed: ${errMsg}. Please ensure the destination Google Drive folder (${env.GOOGLE_DRIVE_ROOT_FOLDER_ID}) has granted 'Editor' access to ${env.GOOGLE_CLIENT_EMAIL}.`,
   );
-  return await saveLocalMediaFallback(params);
 }
 
 /**
- * Saves file locally when Google Drive quota or authentication is unavailable,
- * guaranteeing the upload never fails for the user.
- */
-export async function saveLocalMediaFallback(params: {
-  buffer: Buffer;
-  fileName: string;
-  mimeType: string;
-}): Promise<{
-  fileId: string;
-  driveFolderId: string;
-  directUrl: string;
-  thumbnailUrl: string;
-  webViewLink?: string | null;
-  webContentLink?: string | null;
-  isLocalFallback?: boolean;
-}> {
-  const fs = await import("fs");
-  const path = await import("path");
-  const uploadsDir = path.resolve(process.cwd(), "uploads");
-  if (!fs.existsSync(uploadsDir)) {
-    fs.mkdirSync(uploadsDir, { recursive: true });
-  }
-
-  const cleanName = `${Date.now()}-${params.fileName.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
-  const filePath = path.join(uploadsDir, cleanName);
-  fs.writeFileSync(filePath, params.buffer);
-
-  const localFileId = `local-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-  const baseUrl = process.env.BACKEND_PUBLIC_URL || "http://localhost:5001";
-  const url = `${baseUrl}/api/media/local/${cleanName}`;
-
-  console.log(`✅ [Local Vault Fallback] Saved photo to disk storage: ${filePath} (${url})`);
-
-  return {
-    fileId: localFileId,
-    driveFolderId: "local-storage",
-    directUrl: url,
-    thumbnailUrl: url,
-    webViewLink: url,
-    webContentLink: url,
-    isLocalFallback: true,
-  };
-}
-
-/**
- * Permanently deletes a file from Google Drive or local fallback vault.
+ * Permanently deletes a file from Google Drive.
  * Attempts permanent purge, falling back to moving to trash if ownership permission limits apply.
  */
 export async function deleteFileFromDrive(fileId: string): Promise<boolean> {
   if (!fileId || fileId.startsWith("sim-") || fileId.startsWith("err-")) {
-    return true;
-  }
-
-  // Handle local fallback storage
-  if (fileId.startsWith("local-")) {
-    try {
-      const fs = await import("fs");
-      const path = await import("path");
-      const uploadsDir = path.resolve(process.cwd(), "uploads");
-      if (fs.existsSync(uploadsDir)) {
-        const files = fs.readdirSync(uploadsDir);
-        for (const file of files) {
-          if (file.includes(fileId.replace("local-", ""))) {
-            fs.unlinkSync(path.join(uploadsDir, file));
-            console.log(`✅ [Local Vault] Deleted local file: ${file}`);
-            break;
-          }
-        }
-      }
-    } catch (err: any) {
-      console.warn(`[Local Vault] Error cleaning file ${fileId}:`, err?.message);
-    }
     return true;
   }
 

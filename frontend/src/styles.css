@@ -20,9 +20,8 @@
 
 @font-face {
   font-family: 'City Blueprint';
-  src: url('/fonts/CityBlueprint.woff2') format('woff2'),
-       url('/fonts/CityBlueprint.woff') format('woff'),
-       url('/fonts/CityBlueprint.ttf') format('truetype');
+  src: url('/fonts/CityBlueprint.woff?v=2') format('woff'),
+       url('/fonts/CityBlueprint.ttf?v=2') format('truetype');
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
@@ -30,9 +29,8 @@
 
 @font-face {
   font-family: 'CityBlueprint';
-  src: url('/fonts/CityBlueprint.woff2') format('woff2'),
-       url('/fonts/CityBlueprint.woff') format('woff'),
-       url('/fonts/CityBlueprint.ttf') format('truetype');
+  src: url('/fonts/CityBlueprint.woff?v=2') format('woff'),
+       url('/fonts/CityBlueprint.ttf?v=2') format('truetype');
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
@@ -231,6 +229,7 @@
     font-feature-settings: "ss01" 1;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    font-synthesis: weight style;
     overflow-x: clip;
     position: relative;
     scrollbar-width: none;
@@ -251,6 +250,14 @@
     max-width: 100%;
     height: auto;
     vertical-align: middle;
+  }
+
+  img,
+  video {
+    -webkit-user-drag: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
   }
 
   iframe {

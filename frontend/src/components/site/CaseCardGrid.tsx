@@ -24,8 +24,7 @@ export function ProjectCard({
   if (layoutVariant === "full-cinematic") {
     return (
       <Link
-        to="/portfolio/$slug"
-        params={{ slug: project.slug }}
+        to="/gallery"
         className={cn(
           "group block w-full overflow-hidden transition-all duration-500 cursor-pointer",
           className,
@@ -81,8 +80,7 @@ export function ProjectCard({
       >
         {/* Large Dominant Image (7 cols on tablet, 8 on desktop) */}
         <Link
-          to="/portfolio/$slug"
-          params={{ slug: project.slug }}
+          to="/gallery"
           className="group block md:col-span-7 lg:col-span-8 overflow-hidden bg-stone cursor-pointer"
         >
           <div className="relative w-full aspect-[4/3] sm:aspect-[16/10] overflow-hidden">
@@ -106,8 +104,7 @@ export function ProjectCard({
           </div>
 
           <Link
-            to="/portfolio/$slug"
-            params={{ slug: project.slug }}
+            to="/gallery"
             className="group block"
           >
             <h3 className="font-display text-2xl sm:text-3xl lg:text-4xl font-light text-foreground tracking-tight leading-[1.15] group-hover:text-accent transition-colors">
@@ -128,8 +125,7 @@ export function ProjectCard({
 
           <div className="pt-2">
             <Link
-              to="/portfolio/$slug"
-              params={{ slug: project.slug }}
+              to="/gallery"
               className="group inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-foreground hover:text-accent font-medium transition-colors border-b border-foreground/30 pb-1"
             >
               <span>View Project</span>
@@ -160,8 +156,7 @@ export function ProjectCard({
           </div>
 
           <Link
-            to="/portfolio/$slug"
-            params={{ slug: project.slug }}
+            to="/gallery"
             className="group block"
           >
             <h3 className="font-display text-2xl sm:text-3xl lg:text-4xl font-light text-foreground tracking-tight leading-[1.15] group-hover:text-accent transition-colors">
@@ -182,8 +177,7 @@ export function ProjectCard({
 
           <div className="pt-2">
             <Link
-              to="/portfolio/$slug"
-              params={{ slug: project.slug }}
+              to="/gallery"
               className="group inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-foreground hover:text-accent font-medium transition-colors border-b border-foreground/30 pb-1"
             >
               <span>View Project</span>
@@ -194,8 +188,7 @@ export function ProjectCard({
 
         {/* Large Dominant Image (7 cols on tablet, 8 on desktop) */}
         <Link
-          to="/portfolio/$slug"
-          params={{ slug: project.slug }}
+          to="/gallery"
           className="group block md:col-span-7 lg:col-span-8 order-1 md:order-2 overflow-hidden bg-stone cursor-pointer"
         >
           <div className="relative w-full aspect-[4/3] sm:aspect-[16/10] overflow-hidden">
@@ -214,8 +207,7 @@ export function ProjectCard({
   // Standard / Balanced Card (used in 2-column or 3-column rows and mobile single column)
   return (
     <Link
-      to="/portfolio/$slug"
-      params={{ slug: project.slug }}
+      to="/gallery"
       className={cn(
         "group block select-none cursor-pointer transition-all duration-300",
         className,

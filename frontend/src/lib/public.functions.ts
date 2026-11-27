@@ -506,7 +506,8 @@ export async function getHomeContent() {
     const beforePhoto = unwrapStr(rawData.beforePhoto, "https://lh3.googleusercontent.com/d/1YXSBTgbi5JUhDBtEQzQALMB_e3PAGd8r");
     const afterPhoto = unwrapStr(rawData.afterPhoto, "https://lh3.googleusercontent.com/d/1Du9bv87hjZ8ySVHnckG5lSL1xQjvxogE");
     const ctaText = unwrapStr(rawData.ctaText, "View Projects");
-    const ctaLink = unwrapStr(rawData.ctaLink, "/portfolio");
+    const rawCtaLink = unwrapStr(rawData.ctaLink, "/gallery");
+    const ctaLink = rawCtaLink.startsWith("/portfolio") ? "/gallery" : rawCtaLink;
 
     const materialsData =
       Array.isArray(rawData.materials) && rawData.materials.length >= 3
@@ -632,8 +633,8 @@ export async function getHomeContent() {
       atmospherePhoto: "https://lh3.googleusercontent.com/d/18ZSfvj53ZvlAwj7l6-7la5FHHXcbadWg",
       beforePhoto: "https://lh3.googleusercontent.com/d/1YXSBTgbi5JUhDBtEQzQALMB_e3PAGd8r",
       afterPhoto: "https://lh3.googleusercontent.com/d/1Du9bv87hjZ8ySVHnckG5lSL1xQjvxogE",
-      ctaText: "View Projects",
-      ctaLink: "/portfolio",
+      ctaText: "View Gallery",
+      ctaLink: "/gallery",
       studies: CURATED_STUDIO_PROJECTS,
       featuredProjects: CURATED_STUDIO_PROJECTS,
       services: CURATED_STUDIO_SERVICES,
@@ -901,7 +902,8 @@ export async function getJournalPost({ data }: { data: { slug: string } }): Prom
 }
 
 export async function submitEnquiry(payload: any) {
-  return publicService.submitEnquiry(payload);
+  const data = payload?.data || payload;
+  return publicService.submitEnquiry(data);
 }
 
 

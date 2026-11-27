@@ -19,7 +19,17 @@ export async function loginUser({ data }: { data: { email: string; password: str
   };
 }
 
-export async function loginWithGoogle({ data }: { data: { credential?: string; token?: string; email?: string; name?: string } }) {
+export async function loginWithGoogle({
+  data,
+}: {
+  data: {
+    credential?: string;
+    token?: string;
+    email?: string;
+    name?: string;
+    picture?: string;
+  };
+}) {
   const res = await authService.loginWithGoogle(data);
   return {
     success: true,

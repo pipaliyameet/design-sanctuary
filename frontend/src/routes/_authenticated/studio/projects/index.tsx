@@ -41,10 +41,7 @@ import {
 } from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authenticated/studio/projects/")({
-  beforeLoad: () => {
-    throw redirect({ to: "/studio/media" });
-  },
-  component: () => null,
+  component: ProjectsRegister,
 });
 
 function ProjectsRegister() {

@@ -16,12 +16,16 @@ import {
   PUBLIC_DRIVE_FOLDER_URL,
   deduplicatePhotos,
   isPhotoDeleted,
+  isVideoMedia,
   type GoogleDrivePhoto,
 } from "@/lib/google-drive-photos";
 import { publicService } from "@/services/public.service";
+import { mediaService } from "@/services/media.service";
 import { DriveImage } from "./DriveImage";
+import { DriveVideoThumbnail } from "./VideoPlayer";
 import { PhotoLightboxModal } from "./PhotoLightboxModal";
-import { cn } from "@/lib/utils";
+import { FavoriteButton } from "./FavoriteButton";
+import { cn, getPaginationPages } from "@/lib/utils";
 
 export function HomePhotoVault() {
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
@@ -49,7 +53,7 @@ export function HomePhotoVault() {
             fileName: p.fileName || `Photo #${idx + 1}`,
             title: p.title || p.caption || "Architectural Work",
             caption: p.caption || p.title || "",
-            category: p.category || "Living & Salon",
+            category: p.category || (p.mediaType === "video" ? "Videos" : "Living & Salon"),
             projectId: p.projectId || "altamount-penthouse",
             projectTitle: p.projectTitle || p.project_title || "The Altamount Penthouse",
             projectCode: "RA-ARC",
@@ -58,6 +62,9 @@ export function HomePhotoVault() {
             thumbnailUrl: p.thumbnailUrl || p.thumbnail_url || p.url,
             driveViewUrl: p.driveFileId ? `https://drive.google.com/file/d/${p.driveFileId}/view` : PUBLIC_DRIVE_FOLDER_URL,
             tags: p.tags || ["Google Drive Vault"],
+            mediaType: p.mediaType,
+            mimeType: p.mimeType,
+            streamUrl: p.streamUrl,
           }));
         }
       } catch (err) {
@@ -69,6 +76,25 @@ export function HomePhotoVault() {
     refetchOnMount: "always",
   });
 
+  const { data: categoriesData } = useQuery({
+    queryKey: ["media", "categories"],
+    queryFn: () => mediaService.listCategories(),
+    staleTime: 10_000,
+  });
+
+  const categoryTabs = useMemo(() => {
+    if (categoriesData?.categories) {
+      return [
+        { key: "All", label: "All" },
+        ...categoriesData.categories.map((c) => ({
+          key: c.name,
+          label: c.label || c.name,
+        })),
+      ];
+    }
+    return PHOTO_CATEGORIES.map((c) => ({ key: c, label: c }));
+  }, [categoriesData]);
+
   const allPhotos = useMemo(() => {
     if (Array.isArray(homepageMedia)) {
       return deduplicatePhotos(homepageMedia);
@@ -76,10 +102,13 @@ export function HomePhotoVault() {
     return GOOGLE_DRIVE_PHOTOS.filter((p) => !isPhotoDeleted(p.id) && !isPhotoDeleted(p.url));
   }, [homepageMedia]);
 
-  // Filter photos by category
+  // Filter photos & videos by category
   const filteredPhotos = useMemo(() => {
     if (!selectedCategory || selectedCategory === "All") {
       return allPhotos;
+    }
+    if (selectedCategory.toLowerCase() === "videos" || selectedCategory.toLowerCase() === "video") {
+      return allPhotos.filter((p) => isVideoMedia(p) || p.category?.toLowerCase() === "videos");
     }
     return allPhotos.filter((p) => p.category === selectedCategory);
   }, [allPhotos, selectedCategory]);
@@ -128,13 +157,13 @@ export function HomePhotoVault() {
         <div className="mt-6 flex items-center justify-between gap-4">
           <div className="no-scrollbar overflow-x-auto -mx-5 px-5 sm:mx-0 sm:px-0">
             <div className="flex items-center gap-2 min-w-max pb-2">
-              {PHOTO_CATEGORIES.map((cat) => {
-                const active = selectedCategory === cat;
+              {categoryTabs.map((cat) => {
+                const active = selectedCategory.toLowerCase() === cat.key.toLowerCase();
                 return (
                   <button
-                    key={cat}
+                    key={cat.key}
                     type="button"
-                    onClick={() => handleCategoryChange(cat)}
+                    onClick={() => handleCategoryChange(cat.key)}
                     className={cn(
                       "rounded border px-3.5 py-1.5 text-xs transition-all cursor-pointer",
                       active
@@ -142,7 +171,7 @@ export function HomePhotoVault() {
                         : "border-border bg-background/60 text-muted-foreground hover:text-foreground hover:border-border/90",
                     )}
                   >
-                    {cat}
+                    {cat.label}
                   </button>
                 );
               })}
@@ -163,26 +192,32 @@ export function HomePhotoVault() {
               className="group relative rounded border border-border/80 bg-card overflow-hidden transition-all duration-300 hover:border-accent hover:shadow-xl cursor-pointer"
             >
               <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
-                <DriveImage
-                  src={photo.url}
-                  driveId={photo.id}
-                  fallbackUrls={[photo.thumbnailUrl, photo.driveViewUrl]}
-                  alt={photo.title}
-                  className="size-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-                  wrapperClassName="size-full"
-                />
+                {isVideoMedia(photo) ? (
+                  <DriveVideoThumbnail media={photo} />
+                ) : (
+                  <DriveImage
+                    src={photo.url}
+                    driveId={photo.id}
+                    fallbackUrls={[photo.thumbnailUrl, photo.driveViewUrl]}
+                    alt={photo.title}
+                    className="size-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                    wrapperClassName="size-full"
+                  />
+                )}
 
                 {/* Subtle vignette */}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-60 group-hover:opacity-90 transition-opacity" />
 
                 {/* Top Badges */}
-                <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between">
-                  <span className="rounded bg-black/70 backdrop-blur-md px-2 py-0.5 text-[9px] text-white font-medium">
-                    {photo.category}
-                  </span>
-                  <span className="rounded bg-black/60 backdrop-blur-md px-1.5 py-0.5 text-[9px] font-mono text-white/80">
-                    #{photo.index}
-                  </span>
+                <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-end z-10 pointer-events-none">
+                  <div className="flex items-center gap-1.5 pointer-events-auto">
+                    <FavoriteButton
+                      photo={photo}
+                      variant="circle"
+                      className="size-7"
+                      iconClassName="size-3.5"
+                    />
+                  </div>
                 </div>
 
                 {/* Hover Click Zoom Cue */}
@@ -226,21 +261,32 @@ export function HomePhotoVault() {
                 <span>Prev</span>
               </button>
 
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => setPage(p)}
-                  className={cn(
-                    "size-8 rounded border text-xs font-medium transition-colors cursor-pointer",
-                    currentPage === p
-                      ? "border-accent bg-accent text-accent-foreground font-bold"
-                      : "border-border bg-card text-foreground hover:bg-muted",
-                  )}
-                >
-                  {p}
-                </button>
-              ))}
+              <div className="flex items-center gap-1.5 flex-wrap justify-center">
+                {getPaginationPages(currentPage, totalPages).map((item, idx) =>
+                  item === "..." ? (
+                    <span
+                      key={`dots-${idx}`}
+                      className="px-1.5 text-xs font-mono text-muted-foreground select-none"
+                    >
+                      ...
+                    </span>
+                  ) : (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => setPage(item)}
+                      className={cn(
+                        "size-8 rounded border text-xs font-medium transition-colors cursor-pointer",
+                        currentPage === item
+                          ? "border-accent bg-accent text-accent-foreground font-bold"
+                          : "border-border bg-card text-foreground hover:bg-muted",
+                      )}
+                    >
+                      {item}
+                    </button>
+                  ),
+                )}
+              </div>
 
               <button
                 type="button"

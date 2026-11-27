@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Sparkles,
@@ -19,6 +19,7 @@ import {
   X,
   RefreshCw,
   FolderOpen,
+  Settings,
 } from "lucide-react";
 import {
   listStudioServices,
@@ -26,7 +27,7 @@ import {
   updateStudioService,
   deleteStudioService,
 } from "@/lib/studio-admin.functions";
-import type { CmsServiceItem } from "@/services/cms.service";
+import { cmsService, type CmsServiceItem } from "@/services/cms.service";
 import { DriveImage } from "@/components/site/DriveImage";
 import { broadcastCmsUpdate } from "@/lib/cms-live-sync";
 import { MediaPickerModal } from "@/components/studio/MediaPickerModal";
@@ -64,7 +65,7 @@ export const Route = createFileRoute("/_authenticated/studio/services/")({
   }),
 });
 
-export function ServicesControlPage() {
+function ServicesControlPage() {
   const queryClient = useQueryClient();
 
   const { data, isLoading, error, refetch, isFetching } = useQuery({
@@ -82,6 +83,54 @@ export function ServicesControlPage() {
   const [serviceToDelete, setServiceToDelete] = useState<CmsServiceItem | null>(null);
   const [isMediaPickerOpen, setIsMediaPickerOpen] = useState(false);
   const [pickerTarget, setPickerTarget] = useState<"create" | "edit" | null>(null);
+
+  // Page Headings & Commitment State
+  const [isHeaderModalOpen, setIsHeaderModalOpen] = useState(false);
+  const { data: rawSettings, refetch: refetchSettings } = useQuery({
+    queryKey: ["site-settings-cms"],
+    queryFn: () => cmsService.getHomepageConfig(),
+  });
+
+  const [headerForm, setHeaderForm] = useState({
+    servicesEyebrow: "STUDIO DISCIPLINES & TURNKEY EXECUTION",
+    servicesHeading: "Design that is drawn, costed, and built with integrity.",
+    servicesSubtitle:
+      "We provide end-to-end interior architecture and turnkey execution. Every commission is engineered to eliminate contractor ambiguity through locked drawings, honest specifications, and transparent milestone delivery.",
+    commitmentEyebrow: "Engagement Commitment",
+    commitmentHeading: "No Hidden Fees. No Ambiguity.",
+    commitmentText:
+      "We work on transparent milestone fee structures tied to verifiable project stages. Before on-site construction begins, every drawing, hardware specification, and bill of quantities is locked and agreed upon.",
+  });
+
+  useEffect(() => {
+    if (rawSettings) {
+      setHeaderForm({
+        servicesEyebrow: (rawSettings as any).servicesEyebrow || "STUDIO DISCIPLINES & TURNKEY EXECUTION",
+        servicesHeading: (rawSettings as any).servicesHeading || "Design that is drawn, costed, and built with integrity.",
+        servicesSubtitle:
+          (rawSettings as any).servicesSubtitle ||
+          "We provide end-to-end interior architecture and turnkey execution. Every commission is engineered to eliminate contractor ambiguity through locked drawings, honest specifications, and transparent milestone delivery.",
+        commitmentEyebrow: (rawSettings as any).commitmentEyebrow || "Engagement Commitment",
+        commitmentHeading: (rawSettings as any).commitmentHeading || "No Hidden Fees. No Ambiguity.",
+        commitmentText:
+          (rawSettings as any).commitmentText ||
+          "We work on transparent milestone fee structures tied to verifiable project stages. Before on-site construction begins, every drawing, hardware specification, and bill of quantities is locked and agreed upon.",
+      });
+    }
+  }, [rawSettings]);
+
+  const updateHeaderMutation = useMutation({
+    mutationFn: (updates: typeof headerForm) => cmsService.updateHomepageConfig(updates),
+    onSuccess: () => {
+      toast.success("Services page headings and commitment updated live.");
+      setIsHeaderModalOpen(false);
+      broadcastCmsUpdate({ type: "services" });
+      refetchSettings();
+    },
+    onError: (err: any) => {
+      toast.error(err?.message || "Failed to update page headings.");
+    },
+  });
 
   // Form State for Create / Edit
   const [formNumber, setFormNumber] = useState("01");
@@ -295,6 +344,16 @@ export function ServicesControlPage() {
               <span>Add Discipline</span>
             </Button>
 
+            <Button
+              onClick={() => setIsHeaderModalOpen(true)}
+              variant="outline"
+              size="sm"
+              className="group gap-1.5 text-xs font-semibold cursor-pointer"
+            >
+              <Settings className="h-3.5 w-3.5 text-accent group-hover:text-accent-foreground transition-colors" />
+              <span>Page Headings & Commitment</span>
+            </Button>
+
             {/* View Switchers */}
             <div className="flex items-center rounded border border-border bg-card p-0.5">
               <button
@@ -376,8 +435,8 @@ export function ServicesControlPage() {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[240px]">
+      <div className="mb-6 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3">
+        <div className="relative w-full sm:flex-1 sm:min-w-[220px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search disciplines by title, number, deliverables, description…"
@@ -387,30 +446,32 @@ export function ServicesControlPage() {
           />
         </div>
 
-        <Select
-          value={statusFilter}
-          onValueChange={(val: any) => setStatusFilter(val)}
-        >
-          <SelectTrigger className="w-[160px] h-9 text-xs">
-            <SelectValue placeholder="All Status" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Disciplines ({data?.length ?? 0})</SelectItem>
-            <SelectItem value="live">Live Only ({stats.published})</SelectItem>
-            <SelectItem value="draft">Drafts Only ({stats.total - stats.published})</SelectItem>
-          </SelectContent>
-        </Select>
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <Select
+            value={statusFilter}
+            onValueChange={(val: any) => setStatusFilter(val)}
+          >
+            <SelectTrigger className="flex-1 sm:w-[160px] h-9 text-xs">
+              <SelectValue placeholder="All Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Disciplines ({data?.length ?? 0})</SelectItem>
+              <SelectItem value="live">Live Only ({stats.published})</SelectItem>
+              <SelectItem value="draft">Drafts Only ({stats.total - stats.published})</SelectItem>
+            </SelectContent>
+          </Select>
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => refetch()}
-          disabled={isFetching}
-          className="h-9 gap-1.5 text-xs cursor-pointer"
-        >
-          <RefreshCw className={cn("size-3.5", isFetching && "animate-spin")} />
-          <span>Refresh</span>
-        </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="h-9 gap-1.5 text-xs cursor-pointer shrink-0"
+          >
+            <RefreshCw className={cn("size-3.5", isFetching && "animate-spin")} />
+            <span>Refresh</span>
+          </Button>
+        </div>
       </div>
 
       {isLoading && <LoadingBlock label="Loading studio disciplines & services…" />}
@@ -481,7 +542,7 @@ export function ServicesControlPage() {
                     setPickerTarget("edit");
                     setIsMediaPickerOpen(true);
                   }}
-                  className="absolute bottom-3 right-3 rounded-md bg-black/80 backdrop-blur-md px-2.5 py-1.5 text-[11px] font-medium text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-black flex items-center gap-1.5 cursor-pointer"
+                  className="absolute bottom-3 right-3 rounded-md bg-black/80 backdrop-blur-md px-2.5 py-1.5 text-[11px] font-medium text-white opacity-95 md:opacity-0 md:group-hover:opacity-100 transition-opacity hover:bg-black flex items-center gap-1.5 cursor-pointer"
                 >
                   <ImageIcon className="size-3.5 text-accent" />
                   <span>Change Drive Photo</span>
@@ -531,16 +592,16 @@ export function ServicesControlPage() {
                       variant="outline"
                       size="sm"
                       onClick={() => handleTogglePublish(service)}
-                      className="h-8 text-xs gap-1.5 cursor-pointer"
+                      className="group/btn h-8 text-xs gap-1.5 cursor-pointer"
                     >
                       {service.published ? (
                         <>
-                          <EyeOff className="size-3.5 text-amber-500" />
+                          <EyeOff className="size-3.5 text-amber-500 group-hover/btn:text-accent-foreground transition-colors" />
                           <span>Unpublish</span>
                         </>
                       ) : (
                         <>
-                          <Eye className="size-3.5 text-emerald-500" />
+                          <Eye className="size-3.5 text-emerald-500 group-hover/btn:text-accent-foreground transition-colors" />
                           <span>Publish</span>
                         </>
                       )}
@@ -561,9 +622,9 @@ export function ServicesControlPage() {
                       variant="outline"
                       size="sm"
                       onClick={() => openEditModal(service)}
-                      className="h-8 text-xs gap-1.5 cursor-pointer hover:border-accent"
+                      className="group/edit h-8 text-xs gap-1.5 cursor-pointer hover:border-accent"
                     >
-                      <Edit3 className="size-3.5 text-accent" />
+                      <Edit3 className="size-3.5 text-accent group-hover/edit:text-accent-foreground transition-colors" />
                       <span>Edit Service</span>
                     </Button>
 
@@ -645,9 +706,9 @@ export function ServicesControlPage() {
                   variant="outline"
                   size="sm"
                   onClick={() => openEditModal(service)}
-                  className="h-8 text-xs gap-1.5 cursor-pointer"
+                  className="group/edit h-8 text-xs gap-1.5 cursor-pointer"
                 >
-                  <Edit3 className="size-3.5 text-accent" />
+                  <Edit3 className="size-3.5 text-accent group-hover/edit:text-accent-foreground transition-colors" />
                   <span>Edit</span>
                 </Button>
                 <Button
@@ -992,6 +1053,110 @@ export function ServicesControlPage() {
                 className="text-xs cursor-pointer"
               >
                 {deleteMutation.isPending ? "Deleting…" : "Delete Permanently"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Page Headings & Commitment Modal */}
+      {isHeaderModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
+          <div className="w-full max-w-xl rounded-xl border border-border bg-card p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div>
+                <h3 className="font-display text-lg font-light text-foreground">
+                  Services Page Headings & Commitment
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Customize the editorial hero introduction and the bottom commitment callout on /services.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsHeaderModalOpen(false)}
+                className="rounded p-1 text-muted-foreground hover:bg-muted cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4 text-xs">
+              <div className="space-y-1">
+                <label className="font-mono uppercase text-muted-foreground font-semibold">Hero Eyebrow</label>
+                <Input
+                  value={headerForm.servicesEyebrow}
+                  onChange={(e) => setHeaderForm({ ...headerForm, servicesEyebrow: e.target.value })}
+                  className="text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-mono uppercase text-muted-foreground font-semibold">Hero Main Heading</label>
+                <Input
+                  value={headerForm.servicesHeading}
+                  onChange={(e) => setHeaderForm({ ...headerForm, servicesHeading: e.target.value })}
+                  className="text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-mono uppercase text-muted-foreground font-semibold">Hero Subtitle</label>
+                <textarea
+                  value={headerForm.servicesSubtitle}
+                  onChange={(e) => setHeaderForm({ ...headerForm, servicesSubtitle: e.target.value })}
+                  rows={3}
+                  className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-xs leading-relaxed"
+                />
+              </div>
+
+              <div className="border-t border-border pt-3 space-y-3">
+                <div className="space-y-1">
+                  <label className="font-mono uppercase text-muted-foreground font-semibold">Commitment Eyebrow</label>
+                  <Input
+                    value={headerForm.commitmentEyebrow}
+                    onChange={(e) => setHeaderForm({ ...headerForm, commitmentEyebrow: e.target.value })}
+                    className="text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-mono uppercase text-muted-foreground font-semibold">Commitment Heading</label>
+                  <Input
+                    value={headerForm.commitmentHeading}
+                    onChange={(e) => setHeaderForm({ ...headerForm, commitmentHeading: e.target.value })}
+                    className="text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-mono uppercase text-muted-foreground font-semibold">Commitment Description</label>
+                  <textarea
+                    value={headerForm.commitmentText}
+                    onChange={(e) => setHeaderForm({ ...headerForm, commitmentText: e.target.value })}
+                    rows={3}
+                    className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-xs leading-relaxed"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-border">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsHeaderModalOpen(false)}
+                className="text-xs cursor-pointer"
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => updateHeaderMutation.mutate(headerForm)}
+                disabled={updateHeaderMutation.isPending}
+                className="text-xs font-semibold cursor-pointer"
+              >
+                {updateHeaderMutation.isPending ? "Saving..." : "Save Page Presentation"}
               </Button>
             </div>
           </div>

@@ -14,6 +14,9 @@ export interface UserDoc {
   isStaff: boolean;
   clientIds?: string[];
   isActive?: boolean;
+  lastLoginAt?: Date | string | null;
+  loginMethod?: "google" | "email" | string | null;
+  loginCount?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -41,14 +44,19 @@ export interface EnquiryDoc {
   name: string;
   email: string;
   phone: string;
+  contact?: string | null;
   city?: string | null;
+  preferredLocation?: string | null;
   spaceType?: string | null;
   scope?: string | null;
   budgetBand?: string | null;
   estimatedTimeline?: string | null;
   notes?: string | null;
+  message?: string | null;
   status: "new" | "contacted" | "qualified" | "converted" | "declined" | "closed";
   source?: string | null;
+  userId?: string | null;
+  userEmail?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -137,6 +145,16 @@ export interface TaskDoc {
   status: "todo" | "in_progress" | "blocked" | "done";
   priority: "low" | "medium" | "high";
   dueDate?: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface MediaCategoryDoc {
+  _id?: ObjectId | string;
+  name: string;
+  label: string;
+  slug: string;
+  sortOrder: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -515,3 +533,26 @@ export interface TestimonialDoc {
   createdAt: Date;
   updatedAt: Date;
 }
+
+export interface FavoriteDoc {
+  _id?: ObjectId | string;
+  userId: string;
+  userEmail: string;
+  photoId: string;
+  photo: {
+    id: string;
+    title: string;
+    caption?: string;
+    category?: string;
+    projectTitle?: string;
+    projectCode?: string;
+    location?: string;
+    url: string;
+    thumbnailUrl?: string;
+    driveViewUrl?: string;
+    tags?: string[];
+  };
+  createdAt: Date;
+  updatedAt: Date;
+}
+

@@ -24,6 +24,7 @@ import teamRoutes from "./routes/team.routes.js";
 import notificationRoutes from "./routes/notification.routes.js";
 import { settingsRouter, activityRouter } from "./routes/settings.routes.js";
 import cmsRoutes from "./routes/cms.routes.js";
+import favoriteRoutes from "./routes/favorite.routes.js";
 
 const app = express();
 
@@ -98,6 +99,7 @@ apiRouter.use("/finance", financeRoutes);
 apiRouter.use("/dashboard", dashboardRoutes);
 apiRouter.use("/portal", portalRoutes);
 apiRouter.use("/materials", materialRoutes);
+apiRouter.use("/favorites", favoriteRoutes);
 apiRouter.use("/vendors", vendorRoutes);
 apiRouter.use("/team", teamRoutes);
 apiRouter.use("/notifications", notificationRoutes);

@@ -1,12 +1,13 @@
 import { createFileRoute, useNavigate, useSearch, Link } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { loginUser, loginWithGoogle } from "@/lib/session.functions";
+import { loginUser, loginWithGoogle, signupUser } from "@/lib/session.functions";
 import { PublicShell } from "@/components/site/PublicShell";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { GOOGLE_DRIVE_PHOTOS } from "@/lib/google-drive-photos";
 import { DriveImage } from "@/components/site/DriveImage";
 import {
@@ -19,6 +20,7 @@ import {
   ShieldCheck,
   Building2,
   Loader2,
+  User,
 } from "lucide-react";
 
 function GoogleIcon({ className = "size-4" }: { className?: string }) {
@@ -71,6 +73,8 @@ function AuthPage() {
   const queryClient = useQueryClient();
 
   // Clean form state — zero hardcoded credentials
+  const [isSignUp, setIsSignUp] = useState(false);
+  const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -78,8 +82,18 @@ function AuthPage() {
   const [busy, setBusy] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
-  function getSafeDestination(): string {
+  function getSafeDestination(userObj?: any): string {
     const raw = search.redirect;
+    const isStaff = Boolean(userObj?.isStaff);
+
+    // Clients strictly land on their personal profile & favorites
+    if (!isStaff) {
+      if (!raw || raw === "/" || raw === "/auth" || raw === "/login" || raw.startsWith("/studio")) {
+        return "/profile";
+      }
+      return raw;
+    }
+
     if (!raw || raw === "/" || raw === "/auth" || raw === "/login" || raw === "/studio") {
       return "/studio/media";
     }
@@ -94,8 +108,8 @@ function AuthPage() {
     return raw;
   }
 
-  function goToDestination() {
-    const dest = getSafeDestination();
+  function goToDestination(userObj?: any) {
+    const dest = getSafeDestination(userObj);
     try {
       navigate({ to: dest as any });
     } catch {
@@ -111,7 +125,29 @@ function AuthPage() {
 
     function onCredentialResponse(response: any) {
       if (!response?.credential) return;
-      handleGoogleLogin({ credential: response.credential });
+      let email: string | undefined;
+      let name: string | undefined;
+      let picture: string | undefined;
+      try {
+        const parts = response.credential.split(".");
+        if (parts.length === 3) {
+          const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+          const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+          const payload = JSON.parse(decodeURIComponent(escape(atob(padded))));
+          email = payload.email;
+          name = payload.name;
+          picture = payload.picture;
+        }
+      } catch (err) {
+        console.warn("Could not decode credential client-side:", err);
+      }
+
+      handleGoogleLogin({
+        credential: response.credential,
+        email,
+        name,
+        picture,
+      });
     }
 
     const initGsi = () => {
@@ -162,6 +198,7 @@ function AuthPage() {
                 token: accessToken,
                 email: googleUser.email,
                 name: googleUser.name,
+                picture: googleUser.picture,
               });
               window.history.replaceState(null, "", window.location.pathname);
             }
@@ -174,7 +211,13 @@ function AuthPage() {
     }
   }, [navigate]);
 
-  async function handleGoogleLogin(payload: { credential?: string; token?: string; email?: string; name?: string }) {
+  async function handleGoogleLogin(payload: {
+    credential?: string;
+    token?: string;
+    email?: string;
+    name?: string;
+    picture?: string;
+  }) {
     setErrorMessage(null);
     setGoogleLoading(true);
     setBusy(true);
@@ -187,7 +230,7 @@ function AuthPage() {
       }
 
       await queryClient.invalidateQueries({ queryKey: ["session"] });
-      goToDestination();
+      goToDestination(res.user);
     } catch (err: any) {
       const message =
         err?.message ||
@@ -230,6 +273,7 @@ function AuthPage() {
                     token: tokenResponse.access_token,
                     email: googleUser.email,
                     name: googleUser.name,
+                    picture: googleUser.picture,
                   });
                 } else {
                   throw new Error("Could not retrieve Google profile.");
@@ -273,30 +317,54 @@ function AuthPage() {
     window.location.href = authUrl;
   }
 
-  async function onLogin(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErrorMessage(null);
     setBusy(true);
 
     try {
-      const res = await loginUser({
-        data: {
-          email: email.trim().toLowerCase(),
-          password,
-        },
-      });
+      if (isSignUp) {
+        if (!fullName.trim()) {
+          throw new Error("Please enter your full name.");
+        }
+        if (password.length < 6) {
+          throw new Error("Password must be at least 6 characters.");
+        }
+        const res = await signupUser({
+          data: {
+            fullName: fullName.trim(),
+            email: email.trim().toLowerCase(),
+            password,
+            role: "client",
+          },
+        });
+        if (!res.success) {
+          throw new Error("Could not create account. Please try again.");
+        }
+        await queryClient.invalidateQueries({ queryKey: ["session"] });
+        goToDestination(res.user);
+      } else {
+        const res = await loginUser({
+          data: {
+            email: email.trim().toLowerCase(),
+            password,
+          },
+        });
 
-      if (!res.success) {
-        throw new Error("Incorrect email address or password. Please try again.");
+        if (!res.success) {
+          throw new Error("Incorrect email address or password. Please try again.");
+        }
+
+        await queryClient.invalidateQueries({ queryKey: ["session"] });
+        goToDestination(res.user);
       }
-
-      await queryClient.invalidateQueries({ queryKey: ["session"] });
-      goToDestination();
     } catch (err: any) {
       const message =
         err?.message ||
         err?.response?.data?.message ||
-        "Incorrect email address or password. Please verify your credentials.";
+        (isSignUp
+          ? "Could not create account. Please check your details."
+          : "Incorrect email address or password. Please verify your credentials.");
       setErrorMessage(message);
     } finally {
       setBusy(false);
@@ -308,7 +376,7 @@ function AuthPage() {
       <div className="min-h-[calc(100vh-5rem)] flex items-center justify-center py-10 sm:py-16 px-4 sm:px-6 lg:px-8 bg-background">
         <div className="w-full max-w-5xl mx-auto grid lg:grid-cols-12 overflow-hidden rounded-xl border border-border/80 shadow-2xl bg-card">
           
-          {/* Left Column: Pure Luxury Login Form */}
+          {/* Left Column: Pure Luxury Login/Register Form */}
           <div className="lg:col-span-6 p-6 sm:p-10 lg:p-12 flex flex-col justify-between bg-card">
             <div>
               {/* Brand Header */}
@@ -317,17 +385,53 @@ function AuthPage() {
                   <BrandLogo variant="horizontal" size="sm" />
                 </Link>
                 <span className="text-xs font-mono uppercase tracking-[0.1em] text-muted-foreground font-medium">
-                  Studio Portal
+                  {isSignUp ? "New Client Access" : "Client & Studio Access"}
                 </span>
               </div>
 
+              {/* Mode Toggle Switch (Sign In / Register) */}
+              <div className="mt-6 flex items-center p-1 rounded-lg bg-muted/60 border border-border/60 text-xs font-medium">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsSignUp(false);
+                    setErrorMessage(null);
+                  }}
+                  className={cn(
+                    "flex-1 py-2 rounded-md transition-all cursor-pointer font-semibold",
+                    !isSignUp
+                      ? "bg-card text-foreground shadow-xs border border-border/80"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  Client Sign In
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsSignUp(true);
+                    setErrorMessage(null);
+                  }}
+                  className={cn(
+                    "flex-1 py-2 rounded-md transition-all cursor-pointer font-semibold",
+                    isSignUp
+                      ? "bg-card text-foreground shadow-xs border border-border/80"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  Create Client Account
+                </button>
+              </div>
+
               {/* Form Title */}
-              <div className="mt-8">
+              <div className="mt-6">
                 <h1 className="text-xl sm:text-2xl font-display font-normal text-foreground tracking-tight">
-                  Sign In to Studio Portal
+                  {isSignUp ? "Create Your Client Profile" : "Sign In to Your Account"}
                 </h1>
-                <p className="mt-2 text-sm text-foreground/85 font-normal leading-relaxed">
-                  Enter your verified credentials to access projects, media assets, and executive workflows.
+                <p className="mt-1.5 text-xs sm:text-sm text-foreground/80 font-normal leading-relaxed">
+                  {isSignUp
+                    ? "Register as a studio client to save your favorite architectural inspirations, curate room boards, and coordinate consultations."
+                    : "Sign in with Google or Email to access your saved favorite inspirations and client profile."}
                 </p>
               </div>
 
@@ -344,27 +448,47 @@ function AuthPage() {
                   ) : (
                     <GoogleIcon className="size-4.5 shrink-0" />
                   )}
-                  <span>{googleLoading ? "Connecting with Google..." : "Continue with Google"}</span>
+                  <span>{googleLoading ? "Connecting with Google..." : isSignUp ? "Sign Up with Google" : "Continue with Google"}</span>
                 </button>
 
                 <div className="relative flex items-center justify-center pt-2">
                   <div className="border-t border-border/80 w-full" />
                   <span className="bg-card px-3 text-[10px] font-mono uppercase tracking-widest text-muted-foreground shrink-0">
-                    Or sign in with email
+                    {isSignUp ? "Or register with email" : "Or sign in with email"}
                   </span>
                   <div className="border-t border-border/80 w-full" />
                 </div>
               </div>
 
               {/* Form Render */}
-              <form onSubmit={onLogin} className="mt-4 space-y-4">
+              <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
+                {isSignUp && (
+                  <div>
+                    <Label className="eyebrow flex items-center gap-1.5 text-xs text-foreground font-semibold mb-1">
+                      <User className="size-3.5 text-accent" />
+                      Full Name
+                    </Label>
+                    <Input
+                      className="h-10 text-sm bg-background border-border/80 text-foreground placeholder:text-foreground/50 focus-visible:ring-accent transition-all"
+                      type="text"
+                      required
+                      placeholder="e.g. Ananya Sharma"
+                      value={fullName}
+                      onChange={(e) => {
+                        setFullName(e.target.value);
+                        if (errorMessage) setErrorMessage(null);
+                      }}
+                    />
+                  </div>
+                )}
+
                 <div>
-                  <Label className="eyebrow flex items-center gap-1.5 text-xs sm:text-sm text-foreground font-semibold mb-1.5">
+                  <Label className="eyebrow flex items-center gap-1.5 text-xs text-foreground font-semibold mb-1">
                     <Mail className="size-3.5 text-accent" />
                     Email Address
                   </Label>
                   <Input
-                    className="h-11 text-sm bg-background border-border/80 text-foreground placeholder:text-foreground/50 focus-visible:ring-accent transition-all"
+                    className="h-10 text-sm bg-background border-border/80 text-foreground placeholder:text-foreground/50 focus-visible:ring-accent transition-all"
                     type="email"
                     required
                     autoComplete="email"
@@ -378,17 +502,17 @@ function AuthPage() {
                 </div>
 
                 <div>
-                  <Label className="eyebrow flex items-center gap-1.5 text-xs sm:text-sm text-foreground font-semibold mb-1.5">
+                  <Label className="eyebrow flex items-center gap-1.5 text-xs text-foreground font-semibold mb-1">
                     <Lock className="size-3.5 text-accent" />
-                    Password
+                    Password {isSignUp && <span className="font-normal text-muted-foreground">(min 6 chars)</span>}
                   </Label>
                   <div className="relative">
                     <Input
-                      className="h-11 pr-10 text-sm bg-background border-border/80 text-foreground placeholder:text-foreground/50 focus-visible:ring-accent transition-all"
+                      className="h-10 pr-10 text-sm bg-background border-border/80 text-foreground placeholder:text-foreground/50 focus-visible:ring-accent transition-all"
                       type={showPassword ? "text" : "password"}
                       required
-                      autoComplete="current-password"
-                      placeholder="Enter your password"
+                      autoComplete={isSignUp ? "new-password" : "current-password"}
+                      placeholder={isSignUp ? "Create a secure password" : "Enter your password"}
                       value={password}
                       onChange={(e) => {
                         setPassword(e.target.value);
@@ -426,13 +550,13 @@ function AuthPage() {
                 <Button
                   type="submit"
                   disabled={busy}
-                  className="w-full h-11 text-xs sm:text-sm tracking-[0.08em] uppercase cursor-pointer bg-primary text-primary-foreground hover:bg-accent hover:text-accent-foreground transition-all duration-300 font-semibold shadow-md flex items-center justify-center gap-2 mt-4"
+                  className="w-full h-11 text-xs tracking-[0.08em] uppercase cursor-pointer bg-primary text-primary-foreground hover:bg-accent hover:text-accent-foreground transition-all duration-300 font-semibold shadow-md flex items-center justify-center gap-2 mt-4"
                 >
                   {busy ? (
-                    "Authenticating…"
+                    isSignUp ? "Creating Client Account…" : "Authenticating…"
                   ) : (
                     <>
-                      <span>Authenticate & Sign In</span>
+                      <span>{isSignUp ? "Register Client Account" : "Sign In & Access Profile"}</span>
                       <ArrowRight className="size-3.5" />
                     </>
                   )}

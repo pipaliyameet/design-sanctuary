@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   listClients,
+  listClientLogins,
   getClientById,
   createClient,
   updateClient,
@@ -10,6 +11,7 @@ import { requireAuth, requireStaff } from "../middleware/role.middleware.js";
 
 const router = Router();
 
+router.get("/logins", requireAuth, requireStaff, listClientLogins);
 router.get("/", requireAuth, requireStaff, listClients);
 router.post("/", requireAuth, requireStaff, createClient);
 router.get("/:id", requireAuth, requireStaff, getClientById);

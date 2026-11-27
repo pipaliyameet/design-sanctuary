@@ -175,6 +175,13 @@ export async function getHomepageConfig(req: Request, res: Response, next: NextF
       consultationEmail: unwrap(map.consultationEmail, "rightangle011@gmail.com"),
       spotlightProjectSlug: unwrap(map.spotlightProjectSlug, "altamount-penthouse"),
       spotlightPhoto: unwrap(map.spotlightPhoto, ""),
+      heroSlides: Array.isArray(map.heroSlides) ? map.heroSlides : undefined,
+      offerings: Array.isArray(map.offerings) ? map.offerings : undefined,
+      designIdeas: map.designIdeas || undefined,
+      deliveredHomes: Array.isArray(map.deliveredHomes) ? map.deliveredHomes : undefined,
+      guarantees: Array.isArray(map.guarantees) ? map.guarantees : undefined,
+      articles: Array.isArray(map.articles) ? map.articles : undefined,
+      architecturalFilms: Array.isArray(map.architecturalFilms) ? map.architecturalFilms : undefined,
     });
   } catch (err) {
     next(err);
@@ -701,6 +708,20 @@ export async function updateEnquiryStatus(req: Request, res: Response, next: Nex
 
     if (!result) return sendError(res, "Enquiry not found.", 404);
     return sendSuccess(res, { ...result, id: String(result._id) }, "Enquiry status updated.");
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function deleteCmsEnquiry(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { id } = req.params;
+    const col = await getCollection<EnquiryDoc>("enquiries");
+    const query = buildEntityQuery(id);
+
+    const result = await col.deleteOne(query as any);
+    if (!result.deletedCount) return sendError(res, "Enquiry not found.", 404);
+    return sendSuccess(res, { id }, "Enquiry deleted successfully.");
   } catch (err) {
     next(err);
   }

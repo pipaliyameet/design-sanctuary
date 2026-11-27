@@ -156,8 +156,7 @@ export function MaterialGallery() {
               <div className="mt-4 flex items-center justify-between border-t border-border/40 pt-3 text-[11px]">
                 <span className="text-muted-foreground italic">{item.provenance}</span>
                 <Link
-                  to="/portfolio/$slug"
-                  params={{ slug: item.projectSlug }}
+                  to="/gallery"
                   className="inline-flex items-center gap-1 text-accent hover:underline font-medium"
                   onClick={(e) => e.stopPropagation()}
                 >

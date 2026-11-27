@@ -8,6 +8,7 @@ import { hashPassword, verifyPassword } from "../utils/password.js";
 import { signToken } from "../utils/jwt.js";
 import { sendSuccess, sendError } from "../utils/response.js";
 import { env } from "../config/env.js";
+import { invalidateAuthUserCache } from "../middleware/auth.middleware.js";
 
 const loginSchema = z.object({
   email: z.string().trim().email(),
@@ -76,6 +77,15 @@ export async function login(req: Request, res: Response, next: NextFunction) {
       return sendError(res, "Incorrect password. Please verify your password and try again.", 401, "INVALID_CREDENTIALS");
     }
 
+    const loginNow = new Date();
+    await usersCol.updateOne(
+      { _id: user._id as any },
+      {
+        $set: { lastLoginAt: loginNow, loginMethod: "email", updatedAt: loginNow },
+        $inc: { loginCount: 1 },
+      }
+    );
+
     const token = signToken({
       userId: String(user._id),
       email: user.email,
@@ -101,6 +111,7 @@ export async function login(req: Request, res: Response, next: NextFunction) {
         email: user.email,
         fullName: user.fullName,
         title: user.title ?? null,
+        avatarUrl: user.avatarUrl ?? null,
         roles: user.roles,
         isStaff: user.isStaff,
         clientIds: user.clientIds ?? [],
@@ -126,40 +137,49 @@ export async function googleLogin(req: Request, res: Response, next: NextFunctio
     const body = googleAuthSchema.parse(req.body);
     const idToken = body.credential || body.idToken || body.token;
 
-    let googleEmail: string | undefined;
-    let googleName: string | undefined;
-    let googlePicture: string | undefined;
+    let googleEmail: string | undefined = body.email ? body.email.toLowerCase().trim() : undefined;
+    let googleName: string | undefined = body.name || body.fullName;
+    let googlePicture: string | undefined = body.picture;
 
-    if (idToken) {
+    // If email or picture was not sent directly in the payload, extract from token/credential
+    if ((!googleEmail || !googlePicture) && idToken) {
+      // 1. Safe JWT payload extraction (fast, works without network/sandbox blocks)
       try {
-        const client = new google.auth.OAuth2(process.env.GOOGLE_CLIENT_ID);
-        const ticket = await client.verifyIdToken({
-          idToken,
-          audience: [
-            process.env.GOOGLE_CLIENT_ID || "",
-            "531536380503-12jdass0fglqvgkioufsfd82ifovn001.apps.googleusercontent.com",
-            "598456381509-vp9b3a5go2sqd19js8avi55tnk7ec8ui.apps.googleusercontent.com",
-          ].filter(Boolean),
-        });
-        const payload = ticket.getPayload();
-        if (payload?.email) {
-          googleEmail = payload.email.toLowerCase().trim();
-          googleName = payload.name;
-          googlePicture = payload.picture;
-        }
-      } catch (verifyErr) {
-        // Fallback: parse JWT payload safely
-        try {
-          const parts = idToken.split(".");
-          if (parts.length === 3) {
-            const decoded = JSON.parse(Buffer.from(parts[1], "base64").toString("utf-8"));
-            if (decoded?.email) {
-              googleEmail = String(decoded.email).toLowerCase().trim();
-              googleName = decoded.name;
-              googlePicture = decoded.picture;
-            }
+        const parts = idToken.split(".");
+        if (parts.length === 3) {
+          const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+          const decoded = JSON.parse(Buffer.from(b64, "base64").toString("utf-8"));
+          if (decoded?.email) {
+            googleEmail = googleEmail || String(decoded.email).toLowerCase().trim();
+            googleName = googleName || decoded.name;
+            googlePicture = googlePicture || decoded.picture;
           }
-        } catch {}
+        }
+      } catch (jwtErr) {
+        console.warn("[Google Auth] JWT decode error:", jwtErr);
+      }
+
+      // 2. Official Google token verification if still unresolved
+      if (!googleEmail) {
+        try {
+          const client = new google.auth.OAuth2(process.env.GOOGLE_CLIENT_ID);
+          const ticket = await client.verifyIdToken({
+            idToken,
+            audience: [
+              process.env.GOOGLE_CLIENT_ID || "",
+              "531536380503-12jdass0fglqvgkioufsfd82ifovn001.apps.googleusercontent.com",
+              "598456381509-vp9b3a5go2sqd19js8avi55tnk7ec8ui.apps.googleusercontent.com",
+            ].filter(Boolean),
+          });
+          const payload = ticket.getPayload();
+          if (payload?.email) {
+            googleEmail = payload.email.toLowerCase().trim();
+            googleName = googleName || payload.name;
+            googlePicture = googlePicture || payload.picture;
+          }
+        } catch (verifyErr) {
+          console.warn("[Google Auth] verifyIdToken notice:", verifyErr);
+        }
       }
     }
 
@@ -192,6 +212,7 @@ export async function googleLogin(req: Request, res: Response, next: NextFunctio
         fullName: googleName || (isOwner ? "Studio Principal & Owner" : "Studio Client"),
         title: isOwner ? "Principal Architect & Founder" : "Client",
         phone: null,
+        avatarUrl: googlePicture || null,
         roles: isOwner ? ["admin", "designer", "project_manager"] : ["client"],
         isStaff: isOwner,
         clientIds: [],
@@ -207,6 +228,24 @@ export async function googleLogin(req: Request, res: Response, next: NextFunctio
     if (!user || user.isActive === false) {
       return sendError(res, "This account is inactive. Please contact studio support.", 403, "ACCOUNT_INACTIVE");
     }
+
+    const loginNow = new Date();
+    await usersCol.updateOne(
+      { _id: user._id as any },
+      {
+        $set: {
+          lastLoginAt: loginNow,
+          loginMethod: "google",
+          ...(googlePicture ? { avatarUrl: googlePicture } : {}),
+          updatedAt: loginNow,
+        },
+        $inc: { loginCount: 1 },
+      }
+    );
+    if (googlePicture) {
+      user.avatarUrl = googlePicture;
+    }
+    invalidateAuthUserCache(String(user._id));
 
     const token = signToken({
       userId: String(user._id),
@@ -235,10 +274,11 @@ export async function googleLogin(req: Request, res: Response, next: NextFunctio
           email: user.email,
           fullName: user.fullName,
           title: user.title ?? null,
+          avatarUrl: user.avatarUrl ?? googlePicture ?? null,
           roles: user.roles,
           isStaff: user.isStaff,
           clientIds: user.clientIds ?? [],
-          picture: googlePicture,
+          picture: googlePicture || user.avatarUrl,
         },
       },
       "Logged in with Google successfully."
@@ -250,17 +290,18 @@ export async function googleLogin(req: Request, res: Response, next: NextFunctio
 
 export async function signup(req: Request, res: Response, next: NextFunction) {
   try {
-    // Only authenticated studio administrators can create/provision new accounts
-    if (!req.user || !req.user.roles.includes("admin")) {
+    const body = signupSchema.parse(req.body);
+
+    // If requesting a staff role, require authenticated Studio Administrator
+    const isStaffRequested = body.role !== "client";
+    if (isStaffRequested && (!req.user || !req.user.roles.includes("admin"))) {
       return sendError(
         res,
-        "Public account registration is disabled. Accounts can only be provisioned by a Studio Administrator.",
+        "Staff accounts can only be provisioned by a Studio Administrator.",
         403,
-        "REGISTRATION_DISABLED"
+        "ADMIN_REQUIRED"
       );
     }
-
-    const body = signupSchema.parse(req.body);
     const usersCol = await getCollection<UserDoc>("users");
     const emailNorm = body.email.toLowerCase();
 

@@ -12,6 +12,12 @@ export default defineConfig({
       fs: {
         strict: false,
       },
+      proxy: {
+        "/api": {
+          target: "http://localhost:5002",
+          changeOrigin: true,
+        },
+      },
     },
   },
   tanstackStart: {

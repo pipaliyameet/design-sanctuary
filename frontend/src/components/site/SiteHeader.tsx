@@ -1,5 +1,6 @@
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Menu,
   X,
@@ -7,17 +8,33 @@ import {
   MapPin,
   Heart,
   ShoppingBag,
+  LogIn,
+  LogOut,
   User,
   ArrowRight,
   MessageSquare,
   Phone,
   ChevronDown,
   Check,
+  LayoutDashboard,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { UserAvatar } from "@/components/app/UserAvatar";
 import { cn } from "@/lib/utils";
 import { STUDIO_DETAILS } from "@/lib/public.functions";
 import { useSession } from "@/hooks/useSession";
+import { useFavorites } from "@/hooks/useFavorites";
+import { logoutUser } from "@/lib/session.functions";
+import { api } from "@/services/api";
+import { toast } from "sonner";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 const STUDIO_LOCATIONS = [
   {
@@ -58,9 +75,43 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
   const routerState = useRouterState();
   const currentPath = routerState?.location?.pathname ?? "/";
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { data: session } = useSession();
-  const authTarget = "/auth";
-  const authLabel = session?.email ? `Studio Account (${session.email})` : "Sign In / Studio Portal";
+  const { count: favoritesCount } = useFavorites();
+
+  const isAuthenticated = Boolean(session?.email || session?.userId);
+  const isClient = Boolean(isAuthenticated && !session?.isStaff);
+  const isStaff = Boolean(isAuthenticated && session?.isStaff);
+  const authTarget = isClient ? "/profile" : isStaff ? "/studio/media" : "/auth";
+  const authLabel = isClient
+    ? `Client Profile (${session?.fullName || session?.email})`
+    : isStaff
+      ? `Studio Management (${session?.email})`
+      : "Sign In / Client Portal";
+
+  const userInitials = session?.fullName
+    ? session.fullName
+        .trim()
+        .split(/\s+/)
+        .map((w) => w[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase()
+    : (session?.email?.[0] || "U").toUpperCase();
+
+  const handleLogout = async () => {
+    try {
+      await logoutUser();
+    } catch {
+      // ignore network error cleanly
+    }
+    api.clearToken();
+    await queryClient.resetQueries();
+    await queryClient.invalidateQueries();
+    setOpen(false);
+    toast.success("Logged out successfully");
+    navigate({ to: "/" });
+  };
 
   // Close menus on route change
   useEffect(() => {
@@ -264,12 +315,22 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {/* Wishlist / Inspirations */}
             <Link
-              to="/gallery"
+              to="/profile"
               aria-label="Saved Inspirations"
-              title="Saved Inspirations"
-              className="size-9 rounded-full flex items-center justify-center text-stone-900 hover:text-accent hover:bg-stone-100 transition-colors cursor-pointer"
+              title={`Saved Inspirations (${favoritesCount})`}
+              className="relative size-9 rounded-full flex items-center justify-center text-stone-900 hover:text-accent hover:bg-stone-100 transition-colors cursor-pointer"
             >
-              <Heart className="size-5 stroke-[2.2]" />
+              <Heart
+                className={cn(
+                  "size-5 stroke-[2.2]",
+                  favoritesCount > 0 ? "fill-red-500 text-red-500" : ""
+                )}
+              />
+              {favoritesCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-accent text-[10px] font-mono font-bold text-accent-foreground flex items-center justify-center shadow-xs">
+                  {favoritesCount}
+                </span>
+              )}
             </Link>
 
             {/* Project Quote / Cart */}
@@ -283,20 +344,79 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
               <ShoppingBag className="size-5 stroke-[2.2]" />
             </Link>
 
-            {/* Login / Studio Portal (Livspace Style User Profile) */}
-            <Link
-              to={authTarget}
-              aria-label={authLabel}
-              title={authLabel}
-              className={cn(
-                "size-9 rounded-full flex items-center justify-center transition-colors cursor-pointer",
-                session?.email
-                  ? "bg-accent/15 text-accent hover:bg-accent hover:text-white"
-                  : "text-stone-900 hover:text-accent hover:bg-stone-100"
-              )}
-            >
-              <User className="size-5 stroke-[2.2]" />
-            </Link>
+            {/* Login / Authenticated Profile Menu */}
+            {isAuthenticated ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={authLabel}
+                    title={authLabel}
+                    className="h-9 pl-1 pr-2.5 rounded-full inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-stone-900 hover:bg-stone-100 hover:text-accent transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                  >
+                    <UserAvatar
+                      avatarUrl={session?.avatarUrl || (session as any)?.picture}
+                      name={session?.fullName || session?.email || "User"}
+                      initials={userInitials}
+                      className="size-7 border border-stone-200 bg-stone-100 text-stone-800 text-[11px] font-semibold"
+                    />
+                    <span className="max-w-[96px] truncate">
+                      {session?.fullName?.split(/\s+/)[0] || "Profile"}
+                    </span>
+                    <ChevronDown className="size-3.5 text-stone-500 shrink-0" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56 bg-white border border-stone-200 shadow-xl z-50">
+                  <DropdownMenuLabel className="font-normal py-2">
+                    <p className="text-xs font-semibold text-stone-950 truncate">
+                      {session?.fullName || "Signed In"}
+                    </p>
+                    {session?.email && (
+                      <p className="text-[11px] text-stone-500 truncate">{session.email}</p>
+                    )}
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem asChild>
+                    <Link
+                      to="/profile"
+                      className="gap-2 cursor-pointer text-xs font-medium text-stone-900 hover:bg-stone-100 focus:bg-stone-100 focus:text-stone-950"
+                    >
+                      <User className="size-3.5 text-accent" />
+                      <span>My Profile</span>
+                    </Link>
+                  </DropdownMenuItem>
+                  {isStaff && (
+                    <DropdownMenuItem asChild>
+                      <Link
+                        to="/studio/website"
+                        className="gap-2 cursor-pointer text-xs font-medium text-stone-900 hover:bg-stone-100 focus:bg-stone-100 focus:text-stone-950"
+                      >
+                        <LayoutDashboard className="size-3.5 text-accent" />
+                        <span>Studio Admin Panel</span>
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={handleLogout}
+                    className="gap-2 cursor-pointer text-xs font-medium text-red-600 hover:bg-red-50 hover:text-red-700 focus:bg-red-50 focus:text-red-700"
+                  >
+                    <LogOut className="size-3.5" />
+                    <span>Logout</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <Link
+                to={authTarget}
+                aria-label={authLabel}
+                title={authLabel}
+                className="h-9 px-3.5 rounded-md inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide bg-stone-950 text-white hover:bg-accent hover:text-white transition-colors cursor-pointer whitespace-nowrap shadow-xs"
+              >
+                <LogIn className="size-3.5 shrink-0" />
+                <span>Login</span>
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -347,11 +467,21 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
         {/* Right: Wishlist (Heart), Quote (Bag), Profile (User) */}
         <div className="flex items-center gap-0.5 sm:gap-1">
           <Link
-            to="/gallery"
+            to="/profile"
             aria-label="Saved Inspirations"
-            className="p-1.5 text-stone-900 hover:text-accent transition-colors"
+            className="relative p-1.5 text-stone-900 hover:text-accent transition-colors"
           >
-            <Heart className="size-5 stroke-[2.2]" />
+            <Heart
+              className={cn(
+                "size-5 stroke-[2.2]",
+                favoritesCount > 0 ? "fill-red-500 text-red-500" : ""
+              )}
+            />
+            {favoritesCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 size-3.5 rounded-full bg-accent text-[9px] font-mono font-bold text-accent-foreground flex items-center justify-center">
+                {favoritesCount}
+              </span>
+            )}
           </Link>
           <Link
             to="/contact"
@@ -361,16 +491,72 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
           >
             <ShoppingBag className="size-5 stroke-[2.2]" />
           </Link>
-          <Link
-            to={authTarget}
-            aria-label={authLabel}
-            className={cn(
-              "p-1.5 rounded transition-colors",
-              session?.email ? "text-accent font-bold" : "text-stone-900 hover:text-accent"
-            )}
-          >
-            <User className="size-5 stroke-[2.2]" />
-          </Link>
+          {isAuthenticated ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={authLabel}
+                  className="ml-0.5 size-8 rounded-full inline-flex items-center justify-center hover:bg-stone-100 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                >
+                  <UserAvatar
+                    avatarUrl={session?.avatarUrl || (session as any)?.picture}
+                    name={session?.fullName || session?.email || "User"}
+                    initials={userInitials}
+                    className="size-7 border border-stone-200 bg-stone-100 text-stone-800 text-[10px] font-semibold"
+                  />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52 bg-white border border-stone-200 shadow-xl z-50">
+                <DropdownMenuLabel className="font-normal py-2">
+                  <p className="text-xs font-semibold text-stone-950 truncate">
+                    {session?.fullName || "Signed In"}
+                  </p>
+                  {session?.email && (
+                    <p className="text-[11px] text-stone-500 truncate">{session.email}</p>
+                  )}
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link
+                    to="/profile"
+                    className="gap-2 cursor-pointer text-xs font-medium text-stone-900 hover:bg-stone-100 focus:bg-stone-100 focus:text-stone-950"
+                  >
+                    <User className="size-3.5 text-accent" />
+                    <span>My Profile</span>
+                  </Link>
+                </DropdownMenuItem>
+                {isStaff && (
+                  <DropdownMenuItem asChild>
+                    <Link
+                      to="/studio/website"
+                      className="gap-2 cursor-pointer text-xs font-medium text-stone-900 hover:bg-stone-100 focus:bg-stone-100 focus:text-stone-950"
+                    >
+                      <LayoutDashboard className="size-3.5 text-accent" />
+                      <span>Studio Admin Panel</span>
+                    </Link>
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={handleLogout}
+                  className="gap-2 cursor-pointer text-xs font-medium text-red-600 hover:bg-red-50 hover:text-red-700 focus:bg-red-50 focus:text-red-700"
+                >
+                  <LogOut className="size-3.5" />
+                  <span>Logout</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <Link
+              to={authTarget}
+              aria-label={authLabel}
+              className="ml-1 h-7 px-2.5 rounded inline-flex items-center gap-1 text-[11px] font-semibold bg-stone-950 text-white hover:bg-accent transition-colors whitespace-nowrap"
+            >
+              <LogIn className="size-3 shrink-0" />
+              <span>Login</span>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -500,14 +686,35 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
               Get Free Quote & Consultation <ArrowRight className="size-3.5" />
             </Link>
 
-            <Link
-              to={authTarget}
-              onClick={() => setOpen(false)}
-              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 border border-border bg-stone-50 text-stone-900 px-4 py-3 text-xs tracking-[0.16em] uppercase font-semibold hover:border-accent hover:text-accent transition-colors rounded"
-            >
-              <User className="size-4 text-accent" />
-              <span>{session?.email ? `Studio Account (${session.email})` : "Sign In / Studio Portal"}</span>
-            </Link>
+            {isAuthenticated ? (
+              <div className="grid grid-cols-2 gap-2.5">
+                <Link
+                  to={authTarget}
+                  onClick={() => setOpen(false)}
+                  className="min-h-[44px] inline-flex items-center justify-center gap-2 border border-border bg-stone-50 text-stone-900 px-3 py-3 text-xs tracking-[0.12em] uppercase font-semibold hover:border-accent hover:text-accent transition-colors rounded"
+                >
+                  <User className="size-4 text-accent shrink-0" />
+                  <span>Profile</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="min-h-[44px] inline-flex items-center justify-center gap-2 border border-red-200 bg-red-50/70 text-red-700 px-3 py-3 text-xs tracking-[0.12em] uppercase font-semibold hover:bg-red-100 transition-colors rounded cursor-pointer"
+                >
+                  <LogOut className="size-4 shrink-0" />
+                  <span>Logout</span>
+                </button>
+              </div>
+            ) : (
+              <Link
+                to={authTarget}
+                onClick={() => setOpen(false)}
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 border border-border bg-stone-50 text-stone-900 px-4 py-3 text-xs tracking-[0.16em] uppercase font-semibold hover:border-accent hover:text-accent transition-colors rounded"
+              >
+                <LogIn className="size-4 text-accent" />
+                <span>Login</span>
+              </Link>
+            )}
 
             <div className="grid grid-cols-2 gap-2.5 pt-2">
               <a

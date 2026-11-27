@@ -43,15 +43,14 @@ export function PublicShell({
   const routerState = useRouterState();
   const currentPath = routerState?.location?.pathname ?? "";
 
-  // The floating WhatsApp toggle ONLY appears on the portfolio page:
-  // "/" (Primary Portfolio page) and "/portfolio" / "/portfolio/*"
-  const isPortfolioPage = currentPath === "/" || currentPath.startsWith("/portfolio");
+  // The floating WhatsApp toggle ONLY appears on the home page "/"
+  const isHomePage = currentPath === "/";
   const shouldRenderWhatsApp =
     hideFloatingWhatsApp === true
       ? false
       : showFloatingWhatsApp !== undefined
         ? showFloatingWhatsApp
-        : isPortfolioPage;
+        : isHomePage;
 
   const whatsappUrl = `https://wa.me/${STUDIO_DETAILS.whatsappNumber}?text=${encodeURIComponent("Hello Right-Angle-Design-Studio, I would like to discuss an interior design project.")}`;
 

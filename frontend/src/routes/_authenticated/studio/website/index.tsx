@@ -1,10 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Globe,
   Eye,
+  Sliders,
   Check,
   Save,
   Send,
@@ -12,62 +13,23 @@ import {
   Image as ImageIcon,
   Sparkles,
   ArrowRight,
-  ArrowUpRight,
   Plus,
   Trash2,
+  Film,
+  Pencil,
+  ChevronRight,
   Layers,
-  CheckCircle2,
-  Undo,
-  RefreshCw,
   Phone,
   Mail,
   MapPin,
-  Settings,
-  Grid,
-  Sliders,
-  Images,
-  Compass,
-  Film,
-  Instagram,
-  Quote,
-  Pencil,
-  Video,
-  Star,
+  Clock,
+  ShieldCheck,
+  ClipboardCheck,
+  BadgePercent,
+  CheckCircle2,
 } from "lucide-react";
-import {
-  cmsService,
-  type HomepageConfigData,
-  type CmsCaseStudyItem,
-  type CmsServiceItem,
-  type CmsProcessItem,
-  type CmsTestimonialItem,
-} from "@/services/cms.service";
+import { cmsService } from "@/services/cms.service";
 import { publicService } from "@/services/public.service";
-import {
-  GOOGLE_DRIVE_PHOTOS,
-  type GoogleDrivePhoto,
-} from "@/lib/google-drive-photos";
-import {
-  ARCHITECTURAL_FILMS,
-  GOOGLE_DRIVE_VIDEOS_FOLDER_URL,
-  extractDriveFileId,
-  buildDriveVideoUrls,
-  resolveVideoStreamUrl,
-  type DriveVideo,
-} from "@/lib/google-drive-videos";
-import {
-  CURATED_STUDIO_PROJECTS,
-  CURATED_STUDIO_MATERIALS,
-  CURATED_STUDIO_SERVICES,
-  CURATED_STUDIO_PROCESS,
-  CURATED_STUDIO_TESTIMONIALS,
-  STUDIO_DETAILS,
-  type CaseCard,
-  type ServiceItem,
-  type ProcessStepItem,
-  type TestimonialItem,
-  type MaterialItem,
-} from "@/lib/public.functions";
 import { broadcastCmsUpdate, useCmsLiveSync } from "@/lib/cms-live-sync";
 import { AppShell, PageTitle } from "@/components/app/AppShell";
 import { Button } from "@/components/ui/button";
@@ -78,7 +40,27 @@ import { Switch } from "@/components/ui/switch";
 import { DriveImage } from "@/components/site/DriveImage";
 import { MediaPickerModal } from "@/components/studio/MediaPickerModal";
 import { DriveReelPickerModal, type SelectedReelData } from "@/components/studio/DriveReelPickerModal";
-import { BrandLogo } from "@/components/brand/BrandLogo";
+import { ArchitecturalFilmsSection } from "@/components/site/ArchitecturalFilmsSection";
+import {
+  ARCHITECTURAL_FILMS,
+  type DriveVideo,
+} from "@/lib/google-drive-videos";
+import {
+  DEFAULT_HERO_SLIDES,
+  DEFAULT_OFFERINGS,
+  DEFAULT_DESIGN_IDEAS,
+  DEFAULT_DELIVERED_HOMES,
+  DEFAULT_GUARANTEES,
+  DEFAULT_PROCESS_STEPS,
+  DEFAULT_ARTICLES,
+  type HeroSlide,
+  type OfferingItem,
+  type DesignIdeasConfig,
+  type DeliveredHomeItem,
+  type GuaranteeItem,
+  type ProcessStepHomeItem,
+  type ArticleItem,
+} from "@/lib/homepage-content";
 import {
   Dialog,
   DialogContent,
@@ -87,2478 +69,1752 @@ import {
   DialogFooter,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { EditorialServicesSection } from "@/components/site/EditorialServices";
-import { ProcessTimeline } from "@/components/site/ProcessTimeline";
-import { BeforeAfterSlider } from "@/components/site/BeforeAfterSlider";
-import { ArchitecturalFilmsSection } from "@/components/site/ArchitecturalFilmsSection";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/studio/website/")({
-  component: LiveVisualWebsiteEditor,
+  component: CustomerHomepageControllerPage,
   head: () => ({
     meta: [
-      { title: "Customer Homepage Control Center & Live Visual Editor — Right Angle Design Studio" },
+      { title: "Customer Homepage Control Center — Right Angle Design Studio" },
       {
         name: "description",
         content:
-          "Full control center to modify all customer homepage sections: films, projects, spotlight, hero, statement, stats, services, process, materials, before/after, philosophy, testimonials, and contact.",
+          "Manage all customer-facing homepage sections: hero multi-slide carousel, offerings, architectural films, design ideas bento, delivered homes gallery, guarantees, and consultation.",
       },
     ],
   }),
 });
 
-const DEFAULT_HERO_IMAGE =
-  GOOGLE_DRIVE_PHOTOS[0]?.url ||
-  "https://lh3.googleusercontent.com/d/1Du9bv87hjZ8ySVHnckG5lSL1xQjvxogE";
-
-export function LiveVisualWebsiteEditor() {
+function CustomerHomepageControllerPage() {
   const queryClient = useQueryClient();
   useCmsLiveSync();
 
-  // Mode Toggle: Visual Edit Controls vs Pure Customer Site Preview
+  // Mode: Visual Section Manager vs Customer Live Preview
   const [editMode, setEditMode] = useState<boolean>(true);
-  const [hasUnpublishedChanges, setHasUnpublishedChanges] = useState<boolean>(false);
-  const [selectedFilter, setSelectedFilter] = useState<string>("ALL");
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
+  const [activeSectionTab, setActiveSectionTab] = useState<string>("all");
 
-  // Dynamic Custom Photos & Collections in Draft
-  const [customAtmospherePhoto, setCustomAtmospherePhoto] = useState<string>(
-    "https://lh3.googleusercontent.com/d/18ZSfvj53ZvlAwj7l6-7la5FHHXcbadWg"
-  );
-  const [customBeforePhoto, setCustomBeforePhoto] = useState<string>(
-    "https://lh3.googleusercontent.com/d/1YXSBTgbi5JUhDBtEQzQALMB_e3PAGd8r"
-  );
-  const [customAfterPhoto, setCustomAfterPhoto] = useState<string>(
-    "https://lh3.googleusercontent.com/d/1Du9bv87hjZ8ySVHnckG5lSL1xQjvxogE"
-  );
-  const [customMaterials, setCustomMaterials] = useState<MaterialItem[]>(CURATED_STUDIO_MATERIALS);
-  const [customProcessSteps, setCustomProcessSteps] = useState<ProcessStepItem[]>(CURATED_STUDIO_PROCESS);
-  const [customTestimonials, setCustomTestimonials] = useState<TestimonialItem[]>(CURATED_STUDIO_TESTIMONIALS);
-  const [customFilms, setCustomFilms] = useState<DriveVideo[]>(ARCHITECTURAL_FILMS);
-  const [spotlightSlug, setSpotlightSlug] = useState<string>("altamount-penthouse");
-  const [customSpotlightPhoto, setCustomSpotlightPhoto] = useState<string>("");
-
-  // Media Picker Dialog State
-  const [mediaPickerOpen, setMediaPickerOpen] = useState<boolean>(false);
-  const [activeSlotTarget, setActiveSlotTarget] = useState<{
-    slotType:
-      | "hero"
-      | "atmosphere"
-      | "project_cover"
-      | "spotlight"
-      | "service"
-      | "material"
-      | "before_image"
-      | "after_image"
-      | "vault_strip";
-    targetId?: string;
-    index?: number;
-    title?: string;
-    currentUrl?: string;
-  } | null>(null);
-
-  // Text Edit Dialog State
-  const [textEditorOpen, setTextEditorOpen] = useState<boolean>(false);
-  const [activeTextSlot, setActiveTextSlot] = useState<{
-    field: string;
-    label: string;
-    value: string;
-    multiline?: boolean;
-  } | null>(null);
-
-  // Project Edit Dialog State
-  const [projectEditorOpen, setProjectEditorOpen] = useState<boolean>(false);
-  const [editingProject, setEditingProject] = useState<{
-    id: string;
-    title: string;
-    subtitle: string;
-    spaceType: string;
-    location: string;
-    areaSqft: number;
-    year: number;
-    summary: string;
-    heroImage: string;
-  } | null>(null);
-
-  // Architectural Film Edit Dialog State
-  const [filmEditorOpen, setFilmEditorOpen] = useState<boolean>(false);
-  const [reelPickerOpen, setReelPickerOpen] = useState<boolean>(false);
-  const [editingFilmIndex, setEditingFilmIndex] = useState<number | null>(null);
-  const [filmForm, setFilmForm] = useState<{
-    title: string;
-    category: string;
-    location: string;
-    description: string;
-    streamUrl: string;
-    driveFileId?: string;
-    posterUrl?: string;
-    driveEmbedUrl?: string;
-  }>({
-    title: "",
-    category: "",
-    location: "",
-    description: "",
-    streamUrl: "",
+  // Fetch Current Saved Homepage Config
+  const { data: homeData, refetch } = useQuery({
+    queryKey: ["cms", "homepage-config"],
+    queryFn: () => cmsService.getHomepageConfig(),
   });
 
-  // Spotlight Story Edit Dialog State
-  const [spotlightEditorOpen, setSpotlightEditorOpen] = useState<boolean>(false);
-  const [spotlightForm, setSpotlightForm] = useState<{
-    title: string;
-    subtitle: string;
-    summary: string;
-    spaceType: string;
-    location: string;
-    heroImage: string;
-  }>({
-    title: "",
-    subtitle: "",
-    summary: "",
-    spaceType: "",
-    location: "",
-    heroImage: "",
+  // Local Editable States initialized from CMS or Defaults
+  const [heroSlides, setHeroSlides] = useState<HeroSlide[]>(DEFAULT_HERO_SLIDES);
+  const [offerings, setOfferings] = useState<OfferingItem[]>(DEFAULT_OFFERINGS);
+  const [designIdeas, setDesignIdeas] = useState<DesignIdeasConfig>(DEFAULT_DESIGN_IDEAS);
+  const [deliveredHomes, setDeliveredHomes] = useState<DeliveredHomeItem[]>(DEFAULT_DELIVERED_HOMES);
+  const [guarantees, setGuarantees] = useState<GuaranteeItem[]>(DEFAULT_GUARANTEES);
+  const [processSteps, setProcessSteps] = useState<ProcessStepHomeItem[]>(DEFAULT_PROCESS_STEPS);
+  const [articles, setArticles] = useState<ArticleItem[]>(DEFAULT_ARTICLES);
+  const [films, setFilms] = useState<DriveVideo[]>(ARCHITECTURAL_FILMS);
+  const [consultation, setConsultation] = useState({
+    heading: "Ready to begin your architectural sanctuary?",
+    phone: "+91 95375 86804",
+    email: "rightangle011@gmail.com",
+    ctaText: "Book Free Consultation",
   });
 
-  // Specialized Edit Dialogs
-  const [processDialogOpen, setProcessDialogOpen] = useState<boolean>(false);
-  const [editingProcessIndex, setEditingProcessIndex] = useState<number | null>(null);
-  const [processForm, setProcessForm] = useState<{ number: string; title: string; timeline: string; description: string }>({
-    number: "01",
-    title: "",
-    timeline: "",
-    description: "",
-  });
-
-  const [testimonialDialogOpen, setTestimonialDialogOpen] = useState<boolean>(false);
-  const [editingTestimonialIndex, setEditingTestimonialIndex] = useState<number | null>(null);
-  const [testimonialForm, setTestimonialForm] = useState<{ quote: string; author: string; project: string; location: string }>({
-    quote: "",
-    author: "",
-    project: "",
-    location: "",
-  });
-
-  const [materialDialogOpen, setMaterialDialogOpen] = useState<boolean>(false);
-  const [editingMaterialIndex, setEditingMaterialIndex] = useState<number | null>(null);
-  const [materialForm, setMaterialForm] = useState<{ name: string; category: string; provenance: string; description: string }>({
-    name: "",
-    category: "",
-    provenance: "",
-    description: "",
-  });
-
-  // Queries
-  const { data: homeData } = useQuery({
-    queryKey: ["cms", "homepage"],
-    queryFn: () => cmsService.getHomepage(),
-  });
-
-  const { data: projectsData } = useQuery({
-    queryKey: ["cms", "projects"],
-    queryFn: () => cmsService.listProjects(),
-  });
-
-  const { data: servicesData } = useQuery({
-    queryKey: ["cms", "services"],
-    queryFn: () => cmsService.listServices(),
-  });
-
-  const { data: processData } = useQuery({
-    queryKey: ["cms", "process"],
-    queryFn: () => cmsService.listProcess(),
-  });
-
-  const { data: testimonialsData } = useQuery({
-    queryKey: ["cms", "testimonials"],
-    queryFn: () => cmsService.listTestimonials(),
-  });
-
-  // Draft State mirroring Homepage
-  const [draftHome, setDraftHome] = useState<HomepageConfigData>({
-    heroTitle: "Architecture & Interior Sanctuary",
-    heroSubtitle:
-      "Spaces shaped by light, material and everyday life. Bespoke residential, commercial and turnkey interiors across India.",
-    heroImage: DEFAULT_HERO_IMAGE,
-    ctaText: "Explore Portfolio",
-    ctaLink: "/#portfolio-archive",
-    ribbonText1: "Mumbai · Bengaluru · Pan India · 12+ Years Practice",
-    ribbonText2: "28+ Architectural Commissions · Single-Source Turnkey Accountability",
-    statementTitle: "We create considered residential and commercial interiors where material, proportion and light work together.",
-    statementText1:
-      "Every project we undertake starts by stripping away the non-essential. We avoid ephemeral trends and disposable finishes in pursuit of spaces that breathe: natural vein-cut stone with tactile depth, hand-troweled lime plaster that catches the changing sun, and bespoke millwork resolved with millimeter precision.",
-    statementText2:
-      "Operating across Mumbai and Bengaluru, our practice provides single-source turnkey accountability from measured drawing sets through to final white-glove styling.",
-    stat1Value: "28+",
-    stat1Label: "Commissions",
-    stat2Value: "12+",
-    stat2Label: "Years Active",
-    stat3Value: "06",
-    stat3Label: "Disciplines",
-    stat4Value: "11",
-    stat4Label: "Cities",
-    beforeAfterCaption: "The Shah Residence, Ahmedabad · 6,400 sq ft transformation",
-    beforeLabel: "BEFORE EXECUTION",
-    afterLabel: "COMPLETED SANCTUARY",
-    philosophy1Title: "01 / HONEST MATERIALS",
-    philosophy1Heading: "Stone, Timber & Lime",
-    philosophy1Text:
-      "We select genuine materials that age with grace. Vein-cut Roman travertine, fumed European oak, and patinated architectural bronze.",
-    philosophy2Title: "02 / LIGHT & VOLUME",
-    philosophy2Heading: "Daylight as Structure",
-    philosophy2Text:
-      "Every space is shaped around natural illumination vectors and low-glare 2400K–2700K ambient luminaire layers for evening calm.",
-    philosophy3Title: "03 / TURNKEY RIGOR",
-    philosophy3Heading: "End-to-End Custody",
-    philosophy3Text:
-      "From structural drawings to bespoke furniture fabrication and white-glove styling, our single-source governance guarantees zero friction.",
-    consultationHeading: "Ready to begin your architectural sanctuary?",
-    consultationPhone: "+91 95375 86804",
-    consultationEmail: "rightangle011@gmail.com",
-    spotlightProjectSlug: "altamount-penthouse",
-    spotlightPhoto: "",
-    featuredProjectSlugs: [],
-    showServices: true,
-    showProcess: true,
-    showTestimonials: true,
-    showJournal: true,
-  });
-
-  // Sync initial query into draft
+  // Sync state once server data arrives
   useEffect(() => {
     if (homeData) {
-      setDraftHome((prev) => ({
-        ...prev,
-        ...homeData,
-        heroImage: homeData.heroImage || prev.heroImage,
-        atmospherePhoto: homeData.atmospherePhoto || customAtmospherePhoto,
-        beforePhoto: homeData.beforePhoto || customBeforePhoto,
-        afterPhoto: homeData.afterPhoto || customAfterPhoto,
-        spotlightPhoto: homeData.spotlightPhoto || prev.spotlightPhoto || "",
-      }));
-      if (homeData.atmospherePhoto) setCustomAtmospherePhoto(homeData.atmospherePhoto);
-      if (homeData.beforePhoto) setCustomBeforePhoto(homeData.beforePhoto);
-      if (homeData.afterPhoto) setCustomAfterPhoto(homeData.afterPhoto);
-      if (homeData.spotlightPhoto) setCustomSpotlightPhoto(homeData.spotlightPhoto);
-      if (homeData.architecturalFilms && Array.isArray(homeData.architecturalFilms)) {
-        // Only 1 reel as requested by studio owner (reels 02 and 03 removed)
-        setCustomFilms(homeData.architecturalFilms.slice(0, 1));
+      if (Array.isArray(homeData.heroSlides) && homeData.heroSlides.length > 0) {
+        setHeroSlides(homeData.heroSlides);
       }
-      if (homeData.spotlightProjectSlug) {
-        setSpotlightSlug(homeData.spotlightProjectSlug);
+      if (Array.isArray(homeData.offerings) && homeData.offerings.length > 0) {
+        setOfferings(homeData.offerings);
+      }
+      if (homeData.designIdeas && typeof homeData.designIdeas === "object") {
+        setDesignIdeas({ ...DEFAULT_DESIGN_IDEAS, ...homeData.designIdeas });
+      }
+      if (Array.isArray(homeData.deliveredHomes) && homeData.deliveredHomes.length > 0) {
+        setDeliveredHomes(homeData.deliveredHomes);
+      }
+      if (Array.isArray(homeData.guarantees) && homeData.guarantees.length > 0) {
+        setGuarantees(homeData.guarantees);
+      }
+      if (Array.isArray(homeData.processStepsList) && homeData.processStepsList.length > 0) {
+        setProcessSteps(homeData.processStepsList);
+      }
+      if (Array.isArray(homeData.articles) && homeData.articles.length > 0) {
+        setArticles(homeData.articles);
+      }
+      if (Array.isArray(homeData.architecturalFilms) && homeData.architecturalFilms.length > 0) {
+        setFilms(homeData.architecturalFilms);
+      }
+      if (homeData.consultationHeading || homeData.consultationPhone) {
+        setConsultation({
+          heading: homeData.consultationHeading || "Ready to begin your architectural sanctuary?",
+          phone: homeData.consultationPhone || "+91 95375 86804",
+          email: homeData.consultationEmail || "rightangle011@gmail.com",
+          ctaText: homeData.consultationCtaText || "Book Free Consultation",
+        });
       }
     }
   }, [homeData]);
 
-  // Sync database process steps and testimonials when available
-  useEffect(() => {
-    if (processData && processData.length > 0) {
-      setCustomProcessSteps(
-        processData.map((p, idx) => ({
-          _id: p.id,
-          number: p.number || String(idx + 1).padStart(2, "0"),
-          title: p.title,
-          timeline: p.timeline || `Phase ${idx + 1}`,
-          description: p.description,
-          sortOrder: p.sortOrder ?? idx + 1,
-        }))
-      );
-    }
-  }, [processData]);
+  // Media Picker Dialog State
+  const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
+  const [mediaTarget, setMediaTarget] = useState<{
+    type: "hero" | "offering" | "designIdea" | "delivered" | "article";
+    index?: number;
+    roomKey?: keyof DesignIdeasConfig;
+  } | null>(null);
 
-  useEffect(() => {
-    if (testimonialsData && testimonialsData.length > 0) {
-      setCustomTestimonials(
-        testimonialsData.map((t) => ({
-          _id: t.id,
-          clientName: t.clientName,
-          author: t.clientName,
-          project: t.project,
-          projectTitle: t.project,
-          location: t.location,
-          quote: t.quote || t.text,
-          text: t.quote || t.text,
-          role: t.role || "Homeowner",
-          approved: t.approved,
-          rating: 5,
-        }))
-      );
-    }
-  }, [testimonialsData]);
+  // Reel Picker Dialog State
+  const [reelPickerOpen, setReelPickerOpen] = useState(false);
+  const [editingFilmIdx, setEditingFilmIdx] = useState<number | null>(null);
 
-  // Projects list
-  const rawCaseStudies: CmsCaseStudyItem[] = projectsData?.caseStudies || [];
-  const caseStudies: CaseCard[] =
-    rawCaseStudies.length > 0
-      ? rawCaseStudies.map((cs) => ({
-          _id: cs.id,
-          slug: cs.slug,
-          title: cs.title,
-          subtitle: cs.subtitle,
-          location: cs.location,
-          year: cs.year,
-          hero_image: cs.heroImage,
-          summary: cs.summary,
-          space_type: cs.spaceType,
-          style: cs.style,
-          area_sqft: cs.areaSqft,
-          featured: cs.featured,
-          published_at: cs.publishedAt,
-          tags: [cs.spaceType || "Residential"],
-        }))
-      : CURATED_STUDIO_PROJECTS;
+  // Edit Modals State
+  const [editingHeroIdx, setEditingHeroIdx] = useState<number | null>(null);
+  const [heroForm, setHeroForm] = useState<HeroSlide | null>(null);
 
-  const services = servicesData && servicesData.length > 0 ? servicesData : CURATED_STUDIO_SERVICES;
-  
-  // Spotlight project: selected by admin or first matching project
-  const spotlightProject =
-    caseStudies.find((s) => s.slug === spotlightSlug || s._id === spotlightSlug) ||
-    caseStudies[0] ||
-    CURATED_STUDIO_PROJECTS[0];
+  const [editingOfferingIdx, setEditingOfferingIdx] = useState<number | null>(null);
+  const [offeringForm, setOfferingForm] = useState<OfferingItem | null>(null);
 
-  // Derive available categories for filter preview
-  const availableCategories = useMemo(() => {
-    const set = new Set<string>(["ALL"]);
-    for (const s of caseStudies) {
-      if (s.space_type) set.add(s.space_type.toUpperCase());
-    }
-    return Array.from(set).slice(0, 6);
-  }, [caseStudies]);
+  const [editingRoomKey, setEditingRoomKey] = useState<keyof DesignIdeasConfig | null>(null);
+  const [roomForm, setRoomForm] = useState<{ title: string; badge: string; image: string; caption: string } | null>(null);
 
-  const filteredProjects = useMemo(() => {
-    if (selectedFilter === "ALL") return caseStudies;
-    const term = selectedFilter.toLowerCase();
-    return caseStudies.filter((s) => {
-      const type = (s.space_type || "").toLowerCase();
-      const style = (s.style || "").toLowerCase();
-      return type.includes(term) || style.includes(term);
-    });
-  }, [caseStudies, selectedFilter]);
+  const [editingDeliveredIdx, setEditingDeliveredIdx] = useState<number | null>(null);
+  const [deliveredForm, setDeliveredForm] = useState<DeliveredHomeItem | null>(null);
 
-  // Mutations
+  const [editingGuaranteeIdx, setEditingGuaranteeIdx] = useState<number | null>(null);
+  const [guaranteeForm, setGuaranteeForm] = useState<GuaranteeItem | null>(null);
+
+  const [editingProcessIdx, setEditingProcessIdx] = useState<number | null>(null);
+  const [processForm, setProcessForm] = useState<ProcessStepHomeItem | null>(null);
+
+  const [editingArticleIdx, setEditingArticleIdx] = useState<number | null>(null);
+  const [articleForm, setArticleForm] = useState<ArticleItem | null>(null);
+
+  const [consultationModalOpen, setConsultationModalOpen] = useState(false);
+  const [consultationForm, setConsultationForm] = useState(consultation);
+
+  // Publish Mutation
   const publishMutation = useMutation({
     mutationFn: async () => {
-      await cmsService.updateHomepage({
-        ...draftHome,
-        atmospherePhoto: customAtmospherePhoto,
-        beforePhoto: customBeforePhoto,
-        afterPhoto: customAfterPhoto,
-        architecturalFilms: customFilms,
-        spotlightProjectSlug: spotlightSlug,
-        spotlightPhoto: customSpotlightPhoto,
-        processSteps: customProcessSteps,
-        materials: customMaterials,
-        testimonials: customTestimonials,
-      });
+      const payload = {
+        heroSlides,
+        offerings,
+        designIdeas,
+        deliveredHomes,
+        guarantees,
+        processStepsList: processSteps,
+        articles,
+        architecturalFilms: films,
+        consultationHeading: consultation.heading,
+        consultationPhone: consultation.phone,
+        consultationEmail: consultation.email,
+        consultationCtaText: consultation.ctaText,
+      };
+      return cmsService.updateHomepageConfig(payload);
     },
     onSuccess: () => {
-      toast.success("All homepage changes published to live customer site!");
-      setHasUnpublishedChanges(false);
-      queryClient.invalidateQueries({ queryKey: ["cms"] });
-      queryClient.invalidateQueries({ queryKey: ["public"] });
+      setHasUnsavedChanges(false);
+      toast.success("Homepage published live!", {
+        description: "All customer-facing changes are immediately active on the live website.",
+      });
+      queryClient.invalidateQueries({ queryKey: ["cms", "homepage-config"] });
       queryClient.invalidateQueries({ queryKey: ["home-content"] });
-      broadcastCmsUpdate({ type: "publish_all" });
+      queryClient.invalidateQueries({ queryKey: ["site-settings"] });
+      broadcastCmsUpdate({ type: "homepage" });
+      refetch();
     },
-    onError: (err) => {
-      toast.error(err instanceof Error ? err.message : "Publishing failed.");
+    onError: (err: any) => {
+      toast.error(err?.message || "Failed to publish homepage changes.");
     },
   });
 
-  const updateCaseStudyMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: Partial<CmsCaseStudyItem> }) => {
-      return cmsService.updateCaseStudy(id, data);
-    },
-    onMutate: async ({ id, data }) => {
-      await queryClient.cancelQueries({ queryKey: ["cms", "projects"] });
-      const previousProjects = queryClient.getQueryData(["cms", "projects"]);
-      queryClient.setQueryData(["cms", "projects"], (old: any) => {
-        if (!old || !old.caseStudies) return old;
-        return {
-          ...old,
-          caseStudies: old.caseStudies.map((cs: any) =>
-            cs.id === id || cs._id === id || cs.slug === id ? { ...cs, ...data } : cs
-          ),
-        };
-      });
-      return { previousProjects };
-    },
-    onSuccess: (_result, variables) => {
-      toast.success(`Project "${variables.data.title || 'details'}" updated successfully!`);
-      queryClient.invalidateQueries({ queryKey: ["cms", "projects"] });
-      queryClient.invalidateQueries({ queryKey: ["public"] });
-      queryClient.invalidateQueries({ queryKey: ["home-content"] });
-      broadcastCmsUpdate({ type: "case_study" });
-    },
-    onError: (err, _variables, context) => {
-      if (context?.previousProjects) {
-        queryClient.setQueryData(["cms", "projects"], context.previousProjects);
+  // Handle Photo Chosen from Drive Media Vault
+  const handlePhotoSelect = (url: string) => {
+    if (!mediaTarget) return;
+
+    if (mediaTarget.type === "hero" && mediaTarget.index !== undefined) {
+      const copy = [...heroSlides];
+      if (copy[mediaTarget.index]) {
+        copy[mediaTarget.index] = { ...copy[mediaTarget.index], image: url };
+        setHeroSlides(copy);
+        if (heroForm) setHeroForm({ ...heroForm, image: url });
+        setHasUnsavedChanges(true);
+        toast.success(`Hero slide photo updated from Drive!`);
       }
-      toast.error(err instanceof Error ? err.message : "Failed to update project.");
-    },
-  });
-
-  // Handle Photo Picker Selection
-  const handleSelectMedia = (photoUrl: string) => {
-    if (!activeSlotTarget) return;
-    const { slotType, targetId, index } = activeSlotTarget;
-
-    if (slotType === "hero") {
-      const updated = { ...draftHome, heroImage: photoUrl };
-      setDraftHome(updated);
-      cmsService
-        .updateHomepage({
-          ...updated,
-          atmospherePhoto: customAtmospherePhoto,
-          beforePhoto: customBeforePhoto,
-          afterPhoto: customAfterPhoto,
-          architecturalFilms: customFilms,
-          spotlightProjectSlug: spotlightSlug,
-          spotlightPhoto: customSpotlightPhoto,
-        })
-        .then(() => {
-          queryClient.invalidateQueries({ queryKey: ["cms"] });
-          queryClient.invalidateQueries({ queryKey: ["public"] });
-          queryClient.invalidateQueries({ queryKey: ["home-content"] });
-          broadcastCmsUpdate({ type: "hero_photo", url: photoUrl });
-          toast.success("Hero photograph updated and live on customer site!");
-        })
-        .catch(() => setHasUnpublishedChanges(true));
-    } else if (slotType === "atmosphere") {
-      setCustomAtmospherePhoto(photoUrl);
-      cmsService
-        .updateHomepage({
-          ...draftHome,
-          atmospherePhoto: photoUrl,
-          beforePhoto: customBeforePhoto,
-          afterPhoto: customAfterPhoto,
-          architecturalFilms: customFilms,
-          spotlightProjectSlug: spotlightSlug,
-          spotlightPhoto: customSpotlightPhoto,
-        })
-        .then(() => {
-          queryClient.invalidateQueries({ queryKey: ["cms"] });
-          queryClient.invalidateQueries({ queryKey: ["public"] });
-          queryClient.invalidateQueries({ queryKey: ["home-content"] });
-          broadcastCmsUpdate({ type: "atmosphere_photo", url: photoUrl });
-          toast.success("Studio atmosphere photo updated and live!");
-        })
-        .catch(() => setHasUnpublishedChanges(true));
-    } else if (slotType === "project_cover" && targetId) {
-      updateCaseStudyMutation.mutate({
-        id: targetId,
-        data: { heroImage: photoUrl },
-      });
-    } else if (slotType === "spotlight") {
-      setCustomSpotlightPhoto(photoUrl);
-      const updated = { ...draftHome, spotlightPhoto: photoUrl };
-      setDraftHome(updated);
-      cmsService
-        .updateHomepage({
-          ...updated,
-          atmospherePhoto: customAtmospherePhoto,
-          beforePhoto: customBeforePhoto,
-          afterPhoto: customAfterPhoto,
-          architecturalFilms: customFilms,
-          spotlightProjectSlug: spotlightSlug,
-          spotlightPhoto: photoUrl,
-        })
-        .then(() => {
-          queryClient.invalidateQueries({ queryKey: ["cms"] });
-          queryClient.invalidateQueries({ queryKey: ["public"] });
-          queryClient.invalidateQueries({ queryKey: ["home-content"] });
-          broadcastCmsUpdate({ type: "spotlight_photo", url: photoUrl });
-          toast.success("Spotlight photograph updated and live on customer site!");
-        })
-        .catch(() => setHasUnpublishedChanges(true));
-    } else if (slotType === "material" && typeof index === "number") {
-      setCustomMaterials((prev) => {
-        const copy = [...prev];
-        if (copy[index]) {
-          copy[index] = { ...copy[index]!, image: photoUrl };
-        }
-        return copy;
-      });
-      setHasUnpublishedChanges(true);
-      toast.success("Material texture updated in draft!");
-    } else if (slotType === "before_image") {
-      setCustomBeforePhoto(photoUrl);
-      cmsService
-        .updateHomepage({
-          ...draftHome,
-          atmospherePhoto: customAtmospherePhoto,
-          beforePhoto: photoUrl,
-          afterPhoto: customAfterPhoto,
-          architecturalFilms: customFilms,
-          spotlightProjectSlug: spotlightSlug,
-          spotlightPhoto: customSpotlightPhoto,
-        })
-        .then(() => {
-          queryClient.invalidateQueries({ queryKey: ["cms"] });
-          queryClient.invalidateQueries({ queryKey: ["public"] });
-          queryClient.invalidateQueries({ queryKey: ["home-content"] });
-          broadcastCmsUpdate({ type: "before_photo", url: photoUrl });
-          toast.success("Transformation 'Before' photo updated and live!");
-        })
-        .catch(() => setHasUnpublishedChanges(true));
-    } else if (slotType === "after_image") {
-      setCustomAfterPhoto(photoUrl);
-      cmsService
-        .updateHomepage({
-          ...draftHome,
-          atmospherePhoto: customAtmospherePhoto,
-          beforePhoto: customBeforePhoto,
-          afterPhoto: photoUrl,
-          architecturalFilms: customFilms,
-          spotlightProjectSlug: spotlightSlug,
-          spotlightPhoto: customSpotlightPhoto,
-        })
-        .then(() => {
-          queryClient.invalidateQueries({ queryKey: ["cms"] });
-          queryClient.invalidateQueries({ queryKey: ["public"] });
-          queryClient.invalidateQueries({ queryKey: ["home-content"] });
-          broadcastCmsUpdate({ type: "after_photo", url: photoUrl });
-          toast.success("Transformation 'After' photo updated and live!");
-        })
-        .catch(() => setHasUnpublishedChanges(true));
+    } else if (mediaTarget.type === "offering" && mediaTarget.index !== undefined) {
+      const copy = [...offerings];
+      if (copy[mediaTarget.index]) {
+        copy[mediaTarget.index] = { ...copy[mediaTarget.index], image: url };
+        setOfferings(copy);
+        if (offeringForm) setOfferingForm({ ...offeringForm, image: url });
+        setHasUnsavedChanges(true);
+        toast.success(`Offering card photo updated from Drive!`);
+      }
+    } else if (mediaTarget.type === "designIdea" && mediaTarget.roomKey) {
+      const copy = { ...designIdeas };
+      copy[mediaTarget.roomKey] = { ...copy[mediaTarget.roomKey], image: url };
+      setDesignIdeas(copy);
+      if (roomForm) setRoomForm({ ...roomForm, image: url });
+      setHasUnsavedChanges(true);
+      toast.success(`Design Idea photo updated from Drive!`);
+    } else if (mediaTarget.type === "delivered" && mediaTarget.index !== undefined) {
+      const copy = [...deliveredHomes];
+      if (copy[mediaTarget.index]) {
+        copy[mediaTarget.index] = { ...copy[mediaTarget.index], image: url };
+        setDeliveredHomes(copy);
+        if (deliveredForm) setDeliveredForm({ ...deliveredForm, image: url });
+        setHasUnsavedChanges(true);
+        toast.success(`Delivered home photo updated from Drive!`);
+      }
+    } else if (mediaTarget.type === "article" && mediaTarget.index !== undefined) {
+      const copy = [...articles];
+      if (copy[mediaTarget.index]) {
+        copy[mediaTarget.index] = { ...copy[mediaTarget.index], image: url };
+        setArticles(copy);
+        if (articleForm) setArticleForm({ ...articleForm, image: url });
+        setHasUnsavedChanges(true);
+        toast.success(`Article photo updated from Drive!`);
+      }
     }
+
+    setMediaPickerOpen(false);
+    setMediaTarget(null);
   };
 
-  // Handle Text Save
-  const handleSaveText = () => {
-    if (!activeTextSlot) return;
-    const updated = {
-      ...draftHome,
-      [activeTextSlot.field]: activeTextSlot.value,
-    };
-    setDraftHome(updated);
-    setTextEditorOpen(false);
-
-    cmsService
-      .updateHomepage({
-        ...updated,
-        atmospherePhoto: customAtmospherePhoto,
-        beforePhoto: customBeforePhoto,
-        afterPhoto: customAfterPhoto,
-        architecturalFilms: customFilms,
-        spotlightProjectSlug: spotlightSlug,
-        spotlightPhoto: customSpotlightPhoto,
-      })
-      .then(() => {
-        queryClient.invalidateQueries({ queryKey: ["cms"] });
-        queryClient.invalidateQueries({ queryKey: ["public"] });
-        queryClient.invalidateQueries({ queryKey: ["home-content"] });
-        broadcastCmsUpdate({ type: "text_saved", field: activeTextSlot.field });
-        toast.success(`${activeTextSlot.label} updated and live on customer homepage!`);
-      })
-      .catch(() => {
-        setHasUnpublishedChanges(true);
-        toast.success(`${activeTextSlot.label} updated in draft!`);
-      });
-  };
-
-  // Handle Project Save
-  const handleSaveProject = () => {
-    if (!editingProject) return;
-    updateCaseStudyMutation.mutate({
-      id: editingProject.id,
-      data: {
-        title: editingProject.title,
-        subtitle: editingProject.subtitle,
-        spaceType: editingProject.spaceType,
-        location: editingProject.location,
-        areaSqft: Number(editingProject.areaSqft) || 0,
-        year: Number(editingProject.year) || 2026,
-        summary: editingProject.summary,
-        heroImage: editingProject.heroImage,
-      },
-    });
-    setProjectEditorOpen(false);
-  };
-
-  // Handle Film Edit Click & Save
-  const handleOpenFilmEditor = (film: DriveVideo, index: number) => {
-    setEditingFilmIndex(index);
-    setFilmForm({
-      title: film.title,
-      category: film.category,
-      location: film.location,
-      description: film.description,
-      streamUrl: film.streamUrl,
-      driveFileId: film.driveFileId,
-      posterUrl: film.posterUrl,
-      driveEmbedUrl: film.driveEmbedUrl,
-    });
-    setFilmEditorOpen(true);
-  };
-
-  const handleSelectDriveReel = (reelData: SelectedReelData) => {
-    const resolvedStream = resolveVideoStreamUrl(reelData.driveFileId, reelData.streamUrl);
-    setFilmForm((prev) => ({
-      ...prev,
-      streamUrl: resolvedStream,
-      driveFileId: reelData.driveFileId || prev.driveFileId,
-      posterUrl: reelData.posterUrl || prev.posterUrl,
-      driveEmbedUrl: reelData.driveEmbedUrl || prev.driveEmbedUrl,
-      title: prev.title.trim() === "" ? reelData.title || prev.title : prev.title,
-      category: prev.category && prev.category.trim() !== "" ? prev.category : reelData.category || prev.category,
-      location: prev.location && prev.location.trim() !== "" ? prev.location : reelData.location || prev.location,
-      description: prev.description && prev.description.trim() !== "" ? prev.description : reelData.description || prev.description,
-    }));
-  };
-
-  const handleStreamUrlInputChange = (val: string) => {
-    const driveId = extractDriveFileId(val);
-    if (driveId) {
-      const urls = buildDriveVideoUrls(driveId);
-      setFilmForm((prev) => ({
-        ...prev,
-        streamUrl: urls.streamUrl,
-        driveFileId: driveId,
-        posterUrl: urls.posterUrl,
-        driveEmbedUrl: urls.driveEmbedUrl,
-      }));
-      toast.success("Google Drive video reel link recognized!");
-    } else {
-      setFilmForm((prev) => ({
-        ...prev,
-        streamUrl: val,
-      }));
-    }
-  };
-
-  const handleSaveFilm = () => {
-    if (editingFilmIndex === null) return;
-    const copy = [...customFilms];
-    const target = copy[editingFilmIndex];
-    if (target) {
-      const resolvedStream = resolveVideoStreamUrl(
-        filmForm.driveFileId || target.driveFileId,
-        filmForm.streamUrl || target.streamUrl
-      );
-      copy[editingFilmIndex] = {
-        ...target,
-        title: filmForm.title,
-        category: filmForm.category,
-        location: filmForm.location,
-        description: filmForm.description,
-        streamUrl: resolvedStream,
-        driveFileId: filmForm.driveFileId || target.driveFileId,
-        posterUrl: filmForm.posterUrl || target.posterUrl,
-        driveEmbedUrl: filmForm.driveEmbedUrl || target.driveEmbedUrl,
-      };
-      setCustomFilms(copy);
-      setFilmEditorOpen(false);
-      setHasUnpublishedChanges(true);
-
-      cmsService
-        .updateHomepage({
-          ...draftHome,
-          atmospherePhoto: customAtmospherePhoto,
-          beforePhoto: customBeforePhoto,
-          afterPhoto: customAfterPhoto,
-          architecturalFilms: copy,
-          spotlightProjectSlug: spotlightSlug,
-          spotlightPhoto: customSpotlightPhoto,
-        })
-        .then(() => {
-          queryClient.invalidateQueries({ queryKey: ["cms"] });
-          queryClient.invalidateQueries({ queryKey: ["public"] });
-          queryClient.invalidateQueries({ queryKey: ["home-content"] });
-          toast.success("Architectural film updated and live!");
-        })
-        .catch(() => {
-          toast.success("Film updated in draft!");
-        });
-    }
-  };
-
-  // Handle Process Step Save
-  const handleSaveProcessStep = () => {
-    if (editingProcessIndex === null) return;
-    const copy = [...customProcessSteps];
-    const target = copy[editingProcessIndex];
-    if (target) {
-      copy[editingProcessIndex] = {
-        ...target,
-        number: processForm.number,
-        title: processForm.title,
-        timeline: processForm.timeline,
-        description: processForm.description,
-      };
-      setCustomProcessSteps(copy);
-      setProcessDialogOpen(false);
-      setHasUnpublishedChanges(true);
-      toast.success("Process step updated in draft!");
-    }
-  };
-
-  // Handle Testimonial Save
-  const handleSaveTestimonial = () => {
-    if (editingTestimonialIndex === null) return;
-    const copy = [...customTestimonials];
-    const target = copy[editingTestimonialIndex];
-    if (target) {
-      copy[editingTestimonialIndex] = {
-        ...target,
-        quote: testimonialForm.quote,
-        text: testimonialForm.quote,
-        clientName: testimonialForm.author,
-        author: testimonialForm.author,
-        project: testimonialForm.project,
-        projectTitle: testimonialForm.project,
-        location: testimonialForm.location,
-      };
-      setCustomTestimonials(copy);
-      setTestimonialDialogOpen(false);
-      setHasUnpublishedChanges(true);
-      toast.success("Client perspective testimonial updated in draft!");
-    }
-  };
-
-  // Handle Material Save
-  const handleSaveMaterial = () => {
-    if (editingMaterialIndex === null) return;
-    const copy = [...customMaterials];
-    const target = copy[editingMaterialIndex];
-    if (target) {
-      copy[editingMaterialIndex] = {
-        ...target,
-        name: materialForm.name,
-        category: materialForm.category,
-        provenance: materialForm.provenance,
-        description: materialForm.description,
-      };
-      setCustomMaterials(copy);
-      setMaterialDialogOpen(false);
-      setHasUnpublishedChanges(true);
-      toast.success("Material details updated in draft!");
-    }
-  };
+  // Section Anchors for Fast Jumping
+  const sections = [
+    { id: "hero", label: "01. Hero Carousel" },
+    { id: "offerings", label: "02. One-Stop Offerings" },
+    { id: "films", label: "03. Spatial Films" },
+    { id: "designIdeas", label: "04. Design Ideas (Bento)" },
+    { id: "deliveredHomes", label: "05. Delivered Homes" },
+    { id: "guarantees", label: "06. Studio Guarantees" },
+    { id: "process", label: "07. 4-Step Journey" },
+    { id: "articles", label: "08. Journal Articles" },
+    { id: "consultation", label: "09. Consultation Banner" },
+  ];
 
   return (
     <AppShell>
-      <div className="space-y-4">
+      <div className="space-y-6 pb-20">
         {/* Top Control Bar */}
         <PageTitle
           eyebrow="Right Angle Design Studio — Admin CMS"
-          title="Customer Homepage Control Center & Live Editor"
+          title="Customer Homepage Control Center"
           actions={
             <div className="flex flex-wrap items-center gap-3">
-              {/* Toggle Edit Controls vs Preview Mode */}
+              {/* Toggle Mode: Section Editor vs Customer Preview */}
               <div className="flex items-center gap-2 bg-stone-100 dark:bg-stone-900 border border-border px-3 py-1.5 rounded-md">
                 <span className="text-xs font-mono uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                   {editMode ? <Sliders className="size-3 text-accent" /> : <Eye className="size-3 text-accent" />}
-                  {editMode ? "Visual Edit Mode" : "Customer Preview"}
+                  {editMode ? "Section Edit Mode" : "Customer Preview"}
                 </span>
                 <Switch
                   checked={editMode}
                   onCheckedChange={setEditMode}
                   aria-label="Toggle Visual Edit Mode"
-                  className="data-[state=checked]:bg-accent"
+                  className="data-[state=checked]:bg-accent cursor-pointer"
                 />
               </div>
 
-              {hasUnpublishedChanges ? (
-                <Badge
-                  variant="outline"
-                  className="text-xs text-amber-500 border-amber-500/40 animate-pulse bg-amber-500/10 font-mono"
-                >
-                  ● Unpublished Changes
+              {/* Status Badge */}
+              {hasUnsavedChanges ? (
+                <Badge variant="outline" className="text-amber-600 bg-amber-50 dark:bg-amber-950/40 border-amber-300">
+                  Unpublished Changes
                 </Badge>
               ) : (
-                <Badge
-                  variant="outline"
-                  className="text-xs text-emerald-600 border-emerald-500/40 bg-emerald-500/10 font-mono"
-                >
-                  ● Live & Synced
+                <Badge variant="outline" className="text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300">
+                  <Check className="size-3 mr-1" /> All Live
                 </Badge>
               )}
 
+              {/* Publish Live Button */}
               <Button
-                size="sm"
-                disabled={publishMutation.isPending || !hasUnpublishedChanges}
                 onClick={() => publishMutation.mutate()}
-                className="bg-accent text-accent-foreground hover:bg-accent/90 text-xs tracking-wider uppercase font-semibold h-8 cursor-pointer"
+                disabled={publishMutation.isPending}
+                size="sm"
+                className="gap-1.5 bg-accent text-accent-foreground hover:bg-accent/90 cursor-pointer font-semibold"
               >
-                <Send className="size-3 mr-1.5" />
-                {publishMutation.isPending ? "Publishing…" : "Publish Live to Website"}
+                <Send className="size-3.5" />
+                <span>{publishMutation.isPending ? "Publishing..." : "Publish Live to Website"}</span>
               </Button>
 
-              <Button asChild size="sm" variant="outline" className="h-8 text-xs cursor-pointer">
-                <a href="/" target="_blank" rel="noreferrer">
-                  <ExternalLink className="size-3.5 mr-1.5" /> Customer Site
-                </a>
+              {/* Direct Link to Live Customer Site */}
+              <Button asChild size="sm" variant="outline" className="gap-1.5 text-xs">
+                <Link to="/" target="_blank">
+                  <ExternalLink className="size-3 text-muted-foreground" />
+                  <span>View Public Site</span>
+                </Link>
               </Button>
             </div>
           }
         />
 
-        {/* =====================================================================
-            1-TO-1 CUSTOMER HOMEPAGE CANVAS
-            ===================================================================== */}
-        <div className="w-full transition-all duration-300 bg-background text-foreground overflow-hidden relative">
-            
-            {/* Simulated Public Header */}
-            <header className="border-b border-border/60 bg-background/95 backdrop-blur-md px-6 py-4 flex items-center justify-between sticky top-0 z-30">
-              <BrandLogo variant="horizontal" size="sm" />
-              <nav className="hidden sm:flex items-center gap-6 text-xs uppercase tracking-[0.16em] text-muted-foreground">
-                <span className="text-foreground font-medium border-b-2 border-accent pb-1">Home Page</span>
-                <span>Gallery</span>
-                <span>Services</span>
-                <span>Process</span>
-                <span>Studio</span>
-                <span>Contact</span>
-              </nav>
-              <Button size="sm" variant="outline" className="text-[11px] uppercase tracking-wider h-7 pointer-events-none">
-                Book a Consultation
-              </Button>
-            </header>
-
-            {/* ===================================================================
-                SECTION 01 — FULL-SCREEN / CINEMATIC HERO
-                =================================================================== */}
-            <section className="relative isolate min-h-[70vh] sm:min-h-[85vh] lg:min-h-[90vh] overflow-hidden flex flex-col justify-end pt-20 border-b border-border bg-[#0f0e0d]">
-              <DriveImage
-                src={draftHome.heroImage}
-                alt="Right Angle Design Studio Hero Space"
-                className="absolute inset-0 size-full object-cover brightness-[0.85]"
-                wrapperClassName="absolute inset-0 size-full"
-              />
-
-              {/* Ambient Gradients */}
-              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent pointer-events-none" />
-              <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/20 to-transparent pointer-events-none" />
-
-              {/* Edit Hero Photo Button */}
-              {editMode && (
-                <div className="absolute top-6 right-6 z-20">
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      setActiveSlotTarget({
-                        slotType: "hero",
-                        title: "Homepage Hero Background Photo",
-                        currentUrl: draftHome.heroImage,
-                      });
-                      setMediaPickerOpen(true);
-                    }}
-                    className="bg-black/85 hover:bg-black text-white text-xs border border-white/25 shadow-xl backdrop-blur-md cursor-pointer"
-                  >
-                    <ImageIcon className="size-3.5 mr-1.5 text-accent" /> Change Hero Photo
-                  </Button>
-                </div>
+        {/* Section Jump Nav */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-border text-xs scrollbar-none">
+          <button
+            onClick={() => setActiveSectionTab("all")}
+            className={cn(
+              "px-3 py-1.5 rounded-md font-mono transition-colors shrink-0 cursor-pointer",
+              activeSectionTab === "all"
+                ? "bg-accent/15 text-accent font-semibold border border-accent/30"
+                : "text-muted-foreground hover:text-foreground hover:bg-muted"
+            )}
+          >
+            All Sections
+          </button>
+          {sections.map((sec) => (
+            <button
+              key={sec.id}
+              onClick={() => {
+                setActiveSectionTab(sec.id);
+                const el = document.getElementById(`ctrl-${sec.id}`);
+                if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+              className={cn(
+                "px-3 py-1.5 rounded-md font-mono transition-colors shrink-0 cursor-pointer",
+                activeSectionTab === sec.id
+                  ? "bg-accent/15 text-accent font-semibold border border-accent/30"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted"
               )}
+            >
+              {sec.label}
+            </button>
+          ))}
+        </div>
 
-              {/* Hero Content Box */}
-              <div className="relative z-10 mx-auto w-full max-w-[1400px] px-5 pb-10 sm:px-8 sm:pb-16">
-                <div className="max-w-3xl space-y-4">
-                  {/* Eyebrow */}
-                  <p className="eyebrow text-white/80 flex items-center gap-2">
-                    <span className="inline-block size-1.5 rounded-full bg-accent" />
-                    Architecture & Interior Design
-                  </p>
-
-                  {/* Main Headline */}
-                  <div
-                    onClick={() => {
-                      if (editMode) {
-                        setActiveTextSlot({
-                          field: "heroTitle",
-                          label: "Hero Headline Title",
-                          value: draftHome.heroTitle,
-                        });
-                        setTextEditorOpen(true);
-                      }
-                    }}
-                    className={cn(
-                      "font-display text-3xl sm:text-5xl lg:text-6xl text-white tracking-tight font-light leading-[1.08]",
-                      editMode &&
-                        "cursor-pointer hover:outline-dashed hover:outline-1 hover:outline-accent p-1.5 -ml-1.5 rounded transition-all group"
-                    )}
-                  >
-                    <span>{draftHome.heroTitle}</span>
-                    {editMode && (
-                      <Pencil className="inline size-3.5 ml-2 text-accent opacity-0 group-hover:opacity-100 transition-opacity" />
-                    )}
-                  </div>
-
-                  {/* Positioning Subtitle */}
-                  <div
-                    onClick={() => {
-                      if (editMode) {
-                        setActiveTextSlot({
-                          field: "heroSubtitle",
-                          label: "Hero Positioning Subtitle",
-                          value: draftHome.heroSubtitle,
-                          multiline: true,
-                        });
-                        setTextEditorOpen(true);
-                      }
-                    }}
-                    className={cn(
-                      "mt-4 max-w-xl text-sm sm:text-base lg:text-lg leading-relaxed text-white/85 font-light",
-                      editMode &&
-                        "cursor-pointer hover:outline-dashed hover:outline-1 hover:outline-accent p-1.5 -ml-1.5 rounded transition-all group"
-                    )}
-                  >
-                    <span>{draftHome.heroSubtitle}</span>
-                    {editMode && (
-                      <Pencil className="inline size-3.5 ml-2 text-accent opacity-0 group-hover:opacity-100 transition-opacity" />
-                    )}
-                  </div>
-
-                  {/* CTAs */}
-                  <div className="mt-8 flex flex-wrap items-center gap-4 pt-2">
-                    <Button className="bg-accent px-7 py-3.5 text-xs font-semibold tracking-[0.2em] text-accent-foreground uppercase pointer-events-none">
-                      <span>Explore Portfolio</span>
-                      <ArrowRight className="size-3.5 ml-2" />
-                    </Button>
-                    <Button
-                      variant="outline"
-                      className="border border-white/40 bg-black/20 backdrop-blur-md px-6 py-3.5 text-xs font-medium tracking-[0.18em] text-white uppercase pointer-events-none"
-                    >
-                      Book a Consultation
-                    </Button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Bottom Metadata Ribbon (Editable) */}
-              <div className="relative border-t border-white/15 bg-black/65 backdrop-blur-md py-3 text-white/75 text-[11px] sm:text-xs">
-                <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-4 px-5 sm:px-8">
-                  <div
-                    onClick={() => {
-                      if (editMode) {
-                        setActiveTextSlot({
-                          field: "ribbonText1",
-                          label: "Ribbon Info (Left)",
-                          value: draftHome.ribbonText1 || "Mumbai · Bengaluru · Pan India · 12+ Years Practice",
-                        });
-                        setTextEditorOpen(true);
-                      }
-                    }}
-                    className={cn(
-                      "flex items-center gap-4 sm:gap-6 font-light",
-                      editMode && "cursor-pointer hover:text-accent hover:underline transition-colors"
-                    )}
-                  >
-                    <span>{draftHome.ribbonText1 || "Mumbai · Bengaluru · Pan India · 12+ Years Practice"}</span>
-                    {editMode && <Pencil className="size-2.5 text-accent" />}
-                  </div>
-
-                  <div
-                    onClick={() => {
-                      if (editMode) {
-                        setActiveTextSlot({
-                          field: "ribbonText2",
-                          label: "Ribbon Info (Right)",
-                          value:
-                            draftHome.ribbonText2 ||
-                            "28+ Architectural Commissions · Single-Source Turnkey Accountability",
-                        });
-                        setTextEditorOpen(true);
-                      }
-                    }}
-                    className={cn(
-                      "flex items-center gap-4 sm:gap-6 font-light",
-                      editMode && "cursor-pointer hover:text-accent hover:underline transition-colors"
-                    )}
-                  >
-                    <span>
-                      {draftHome.ribbonText2 ||
-                        "28+ Architectural Commissions · Single-Source Turnkey Accountability"}
+        {/* =========================================================================
+            VIEW MODE 1: VISUAL SECTION EDITOR CONTROLS
+            ========================================================================= */}
+        {editMode ? (
+          <div className="space-y-10">
+            {/* -------------------------------------------------------------------
+                SECTION 01: HERO MULTI-SLIDE CAROUSEL
+                ------------------------------------------------------------------- */}
+            <div id="ctrl-hero" className="rounded-xl border border-border bg-card p-4 sm:p-6 shadow-2xs space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="size-2 rounded-full bg-accent" />
+                    <span className="text-xs font-mono uppercase tracking-wider text-accent font-semibold">
+                      Section 01 · Primary Header
                     </span>
-                    {editMode && <Pencil className="size-2.5 text-accent" />}
                   </div>
-                </div>
-              </div>
-            </section>
-
-            {/* ===================================================================
-                SECTION 02 — STUDIO STATEMENT & HIGHLIGHT STATS
-                =================================================================== */}
-            <section className="py-16 sm:py-24 bg-card/30 border-b border-border">
-              <div className="mx-auto max-w-[1720px] px-5 sm:px-8 lg:px-12 xl:px-16">
-                <div className="grid gap-12 lg:grid-cols-12 items-center">
-                  <div className="lg:col-span-7 space-y-6">
-                    <p className="eyebrow">THE STUDIO</p>
-
-                    {/* Headline Statement */}
-                    <div
-                      onClick={() => {
-                        if (editMode) {
-                          setActiveTextSlot({
-                            field: "statementTitle",
-                            label: "Studio Statement Headline",
-                            value:
-                              draftHome.statementTitle ||
-                              "We create considered residential and commercial interiors where material, proportion and light work together.",
-                            multiline: true,
-                          });
-                          setTextEditorOpen(true);
-                        }
-                      }}
-                      className={cn(
-                        "font-display text-2xl sm:text-4xl lg:text-5xl font-light text-foreground leading-[1.15] tracking-tight",
-                        editMode && "cursor-pointer hover:outline-dashed hover:outline-1 hover:outline-accent p-1.5 -ml-1.5 rounded transition-all group"
-                      )}
-                    >
-                      <span>{draftHome.statementTitle}</span>
-                      {editMode && <Pencil className="inline size-3.5 ml-2 text-accent opacity-0 group-hover:opacity-100" />}
-                    </div>
-
-                    {/* Paragraph 1 */}
-                    <div
-                      onClick={() => {
-                        if (editMode) {
-                          setActiveTextSlot({
-                            field: "statementText1",
-                            label: "Studio Statement Body (Paragraph 1)",
-                            value: draftHome.statementText1 || "",
-                            multiline: true,
-                          });
-                          setTextEditorOpen(true);
-                        }
-                      }}
-                      className={cn(
-                        "text-sm sm:text-base leading-relaxed text-muted-foreground font-light max-w-2xl",
-                        editMode && "cursor-pointer hover:outline-dashed hover:outline-1 hover:outline-accent p-1.5 -ml-1.5 rounded transition-all group"
-                      )}
-                    >
-                      <span>{draftHome.statementText1}</span>
-                      {editMode && <Pencil className="inline size-3 ml-2 text-accent opacity-0 group-hover:opacity-100" />}
-                    </div>
-
-                    {/* Paragraph 2 */}
-                    <div
-                      onClick={() => {
-                        if (editMode) {
-                          setActiveTextSlot({
-                            field: "statementText2",
-                            label: "Studio Statement Body (Paragraph 2)",
-                            value: draftHome.statementText2 || "",
-                            multiline: true,
-                          });
-                          setTextEditorOpen(true);
-                        }
-                      }}
-                      className={cn(
-                        "text-sm sm:text-base leading-relaxed text-muted-foreground font-light max-w-2xl",
-                        editMode && "cursor-pointer hover:outline-dashed hover:outline-1 hover:outline-accent p-1.5 -ml-1.5 rounded transition-all group"
-                      )}
-                    >
-                      <span>{draftHome.statementText2}</span>
-                      {editMode && <Pencil className="inline size-3 ml-2 text-accent opacity-0 group-hover:opacity-100" />}
-                    </div>
-
-                    <div>
-                      <span className="group inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-foreground font-semibold border-b border-foreground/30 pb-1 pointer-events-none">
-                        <span>Discover the Studio</span>
-                        <ArrowRight className="size-3" />
-                      </span>
-                    </div>
-
-                    {/* 4 Architectural Statistics Cards */}
-                    <div className="pt-8 border-t border-border grid grid-cols-2 sm:grid-cols-4 gap-6">
-                      {[
-                        { valKey: "stat1Value", lblKey: "stat1Label", defVal: "28+", defLbl: "Commissions" },
-                        { valKey: "stat2Value", lblKey: "stat2Label", defVal: "12+", defLbl: "Years Active" },
-                        { valKey: "stat3Value", lblKey: "stat3Label", defVal: "06", defLbl: "Disciplines" },
-                        { valKey: "stat4Value", lblKey: "stat4Label", defVal: "11", defLbl: "Cities" },
-                      ].map((st, i) => (
-                        <div
-                          key={i}
-                          onClick={() => {
-                            if (editMode) {
-                              setActiveTextSlot({
-                                field: st.valKey,
-                                label: `Stat #${i + 1} Value (e.g. ${st.defVal})`,
-                                value: (draftHome as any)[st.valKey] || st.defVal,
-                              });
-                              setTextEditorOpen(true);
-                            }
-                          }}
-                          className={cn(
-                            "group p-2 rounded transition-all",
-                            editMode && "cursor-pointer hover:bg-accent/10 border border-transparent hover:border-accent/40"
-                          )}
-                        >
-                          <span className="font-display text-2xl sm:text-3xl font-light text-foreground group-hover:text-accent">
-                            {(draftHome as any)[st.valKey] || st.defVal}
-                          </span>
-                          <p className="text-[10px] uppercase tracking-widest text-muted-foreground mt-0.5">
-                            {(draftHome as any)[st.lblKey] || st.defLbl}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Studio Atmosphere Photography with Replace Button */}
-                  <div className="group relative lg:col-span-5 overflow-hidden bg-stone aspect-[4/5] border border-border">
-                    <DriveImage
-                      src={customAtmospherePhoto}
-                      alt="Studio Atmosphere"
-                      className="size-full object-cover transition-transform duration-700 group-hover:scale-105"
-                      wrapperClassName="size-full"
-                    />
-                    {editMode && (
-                      <div className="absolute top-3 right-3 z-20">
-                        <Button
-                          size="sm"
-                          onClick={() => {
-                            setActiveSlotTarget({
-                              slotType: "atmosphere",
-                              title: "Studio Atmosphere Photograph",
-                              currentUrl: customAtmospherePhoto,
-                            });
-                            setMediaPickerOpen(true);
-                          }}
-                          className="bg-black/85 hover:bg-black text-white text-[11px] border border-white/20 shadow-md backdrop-blur-sm h-7 cursor-pointer"
-                        >
-                          <ImageIcon className="size-3 mr-1 text-accent" /> Replace Photo
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* ===================================================================
-                SECTION 02.5 — ARCHITECTURAL CINEMA & VIDEO REELS DISPATCH (EDITABLE)
-                =================================================================== */}
-            <div className="relative">
-              <ArchitecturalFilmsSection
-                films={customFilms}
-                isEditable={editMode}
-                onEditFilm={handleOpenFilmEditor}
-              />
-            </div>
-
-            {/* ===================================================================
-                SECTION 03 & 04 — SELECTED PORTFOLIO PROJECTS (EXACT EDITORIAL LAYOUT)
-                =================================================================== */}
-            <section id="portfolio-archive" className="py-16 sm:py-24 bg-background scroll-mt-20 border-t border-border">
-              <div className="mx-auto max-w-[1720px] px-5 sm:px-8 lg:px-12 xl:px-16">
-                <div className="pb-10 border-b border-border">
-                  <p className="eyebrow">SELECTED WORK</p>
-                  <h2 className="mt-2 text-2xl sm:text-4xl font-display font-light text-foreground tracking-tight">
-                    Featured Architectural Commissions
+                  <h2 className="text-xl font-display font-light text-foreground mt-0.5">
+                    Hero Multi-Slide Carousel ({heroSlides.length} Slides)
                   </h2>
-                </div>
-
-                {/* EXACT EDITORIAL ALTERNATING LAYOUT AS SHOWN IN SCREENSHOTS 2 & 3 */}
-                <div className="pt-12 space-y-16 sm:space-y-24">
-                  {filteredProjects.slice(0, 5).map((project, idx) => {
-                    const formattedIndex = String(idx + 1).padStart(2, "0");
-                    const isLeftImage = idx % 2 === 0;
-
-                    return (
-                      <div
-                        key={project._id || project.slug || idx}
-                        className={cn(
-                          "grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8 lg:gap-12 items-center relative group p-3 rounded-lg border border-transparent transition-all",
-                          editMode && "hover:border-accent/40 hover:bg-card/20"
-                        )}
-                      >
-                        {/* Dominant Image Block */}
-                        <div
-                          className={cn(
-                            "relative overflow-hidden bg-stone border border-border md:col-span-7 lg:col-span-8 aspect-[4/3] sm:aspect-[16/10]",
-                            !isLeftImage && "md:order-2"
-                          )}
-                        >
-                          <DriveImage
-                            src={project.hero_image}
-                            alt={project.title}
-                            className="size-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02]"
-                            wrapperClassName="size-full"
-                          />
-                          {editMode && (
-                            <div className="absolute top-3 right-3 z-20 flex gap-2">
-                              <Button
-                                size="sm"
-                                onClick={() => {
-                                  setActiveSlotTarget({
-                                    slotType: "project_cover",
-                                    targetId: project._id || project.slug,
-                                    title: `${project.title} — Cover Photo`,
-                                    currentUrl: project.hero_image,
-                                  });
-                                  setMediaPickerOpen(true);
-                                }}
-                                className="bg-black/85 hover:bg-black text-white text-[11px] border border-white/20 shadow-md backdrop-blur-sm h-7 cursor-pointer"
-                              >
-                                <ImageIcon className="size-3 mr-1 text-accent" /> Replace Cover
-                              </Button>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Supporting Editorial Story */}
-                        <div
-                          className={cn(
-                            "md:col-span-5 lg:col-span-4 flex flex-col justify-center space-y-3.5 lg:space-y-4",
-                            !isLeftImage && "md:order-1"
-                          )}
-                        >
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3 text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                              <span className="font-mono text-accent font-semibold">{formattedIndex}</span>
-                              <span>·</span>
-                              <span>{project.space_type || "Residential"}</span>
-                              <span>·</span>
-                              <span>{project.year || "2026"}</span>
-                            </div>
-
-                            {editMode && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                  setEditingProject({
-                                    id: project._id || project.slug,
-                                    title: project.title,
-                                    subtitle: project.subtitle || "",
-                                    spaceType: project.space_type || "",
-                                    location: project.location || "",
-                                    areaSqft: project.area_sqft || 0,
-                                    year: project.year || 2026,
-                                    summary: project.summary || "",
-                                    heroImage: project.hero_image,
-                                  });
-                                  setProjectEditorOpen(true);
-                                }}
-                                className="h-6 px-2 text-[10px] uppercase font-mono tracking-wider border-accent/40 bg-accent/10 text-accent hover:bg-accent hover:text-accent-foreground cursor-pointer"
-                              >
-                                <Pencil className="size-2.5 mr-1" /> Edit Details
-                              </Button>
-                            )}
-                          </div>
-
-                          <h3
-                            onClick={() => {
-                              if (editMode) {
-                                setEditingProject({
-                                  id: project._id || project.slug,
-                                  title: project.title,
-                                  subtitle: project.subtitle || "",
-                                  spaceType: project.space_type || "",
-                                  location: project.location || "",
-                                  areaSqft: project.area_sqft || 0,
-                                  year: project.year || 2026,
-                                  summary: project.summary || "",
-                                  heroImage: project.hero_image,
-                                });
-                                setProjectEditorOpen(true);
-                              }
-                            }}
-                            className={cn(
-                              "font-display text-2xl sm:text-3xl lg:text-4xl font-light text-foreground tracking-tight leading-[1.15]",
-                              editMode && "cursor-pointer hover:text-accent transition-colors"
-                            )}
-                          >
-                            {project.title}
-                          </h3>
-
-                          <p className="text-xs uppercase tracking-wider text-muted-foreground/90 font-medium">
-                            {project.location}
-                            {project.area_sqft ? ` · ${project.area_sqft.toLocaleString()} Sq Ft` : ""}
-                          </p>
-
-                          {project.summary && (
-                            <p className="text-xs sm:text-sm leading-relaxed text-muted-foreground font-light pt-1 line-clamp-3">
-                              {project.summary}
-                            </p>
-                          )}
-
-                          <div className="pt-2">
-                            <span className="group inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-foreground font-medium border-b border-foreground/30 pb-1 pointer-events-none">
-                              <span>View Project</span>
-                              <ArrowRight className="size-3.5 text-accent" />
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Auto-advancing 5-second cinematic carousel with high-resolution Google Drive showcase photography.
+                  </p>
                 </div>
               </div>
-            </section>
 
-            {/* ===================================================================
-                SECTION 05 — EDITORIAL SPOTLIGHT (EXACT MATCH FOR SCREENSHOT 4)
-                =================================================================== */}
-            {spotlightProject && (
-              <section className="border-t border-border bg-card/20 py-16 sm:py-24">
-                <div className="mx-auto max-w-[1720px] px-5 sm:px-8 lg:px-12 xl:px-16">
-                  {/* Spotlight Project Selector in Edit Mode */}
-                  {editMode && (
-                    <div className="mb-6 flex flex-wrap items-center justify-between gap-4 p-3.5 rounded-lg border border-accent/40 bg-accent/5">
-                      <div className="flex items-center gap-2 text-xs font-mono text-foreground">
-                        <Star className="size-3.5 text-accent" />
-                        <span className="font-semibold uppercase tracking-wider">Spotlight Project Feature:</span>
-                        <select
-                          value={spotlightSlug}
-                          onChange={(e) => {
-                            const newSlug = e.target.value;
-                            setSpotlightSlug(newSlug);
-                            setCustomSpotlightPhoto("");
-                            setHasUnpublishedChanges(true);
-                            cmsService
-                              .updateHomepage({
-                                ...draftHome,
-                                spotlightProjectSlug: newSlug,
-                                spotlightPhoto: "",
-                              })
-                              .then(() => {
-                                queryClient.invalidateQueries({ queryKey: ["cms"] });
-                                queryClient.invalidateQueries({ queryKey: ["public"] });
-                                queryClient.invalidateQueries({ queryKey: ["home-content"] });
-                                toast.success("Spotlight project changed!");
-                              });
-                          }}
-                          className="bg-background border border-border px-2.5 py-1 text-xs rounded font-sans cursor-pointer ml-1"
-                        >
-                          {caseStudies.map((cs) => (
-                            <option key={cs._id || cs.slug} value={cs.slug || cs._id}>
-                              {cs.title} ({cs.location})
-                            </option>
-                          ))}
-                        </select>
+              {/* 4 Slides Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                {heroSlides.map((slide, idx) => (
+                  <div
+                    key={slide.id || idx}
+                    className="border border-border rounded-lg overflow-hidden bg-background flex flex-col justify-between group hover:border-accent transition-all"
+                  >
+                    <div>
+                      {/* Image Preview */}
+                      <div className="relative aspect-[16/10] bg-stone overflow-hidden">
+                        <DriveImage
+                          src={slide.image}
+                          alt={slide.titleHighlight}
+                          className="size-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          wrapperClassName="size-full"
+                        />
+                        <div className="absolute top-2 left-2 bg-black/70 backdrop-blur-xs text-white text-[10px] font-mono px-2 py-0.5 rounded">
+                          Slide 0{idx + 1}
+                        </div>
                       </div>
+
+                      {/* Content Details */}
+                      <div className="p-3.5 space-y-1.5">
+                        <p className="text-[10px] font-mono uppercase tracking-wider text-accent font-medium truncate">
+                          {slide.eyebrow}
+                        </p>
+                        <h4 className="text-sm font-display font-normal text-foreground leading-snug line-clamp-2">
+                          {slide.titleLine1} <span className="text-amber-500 italic">{slide.titleHighlight}</span>
+                        </h4>
+                        <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                          {slide.subtitle}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Actions */}
+                    <div className="p-3 pt-0 flex items-center justify-between border-t border-border/50 mt-2">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setMediaTarget({ type: "hero", index: idx });
+                          setMediaPickerOpen(true);
+                        }}
+                        className="h-7 text-xs gap-1 text-muted-foreground hover:text-foreground cursor-pointer px-2"
+                      >
+                        <ImageIcon className="size-3 text-accent" />
+                        <span>Drive Photo</span>
+                      </Button>
 
                       <Button
                         size="sm"
                         variant="outline"
                         onClick={() => {
-                          setEditingProject({
-                            id: spotlightProject._id || spotlightProject.slug,
-                            title: spotlightProject.title,
-                            subtitle: spotlightProject.subtitle || "",
-                            spaceType: spotlightProject.space_type || "",
-                            location: spotlightProject.location || "",
-                            areaSqft: spotlightProject.area_sqft || 0,
-                            year: spotlightProject.year || 2026,
-                            summary: spotlightProject.summary || "",
-                            heroImage: spotlightProject.hero_image,
-                          });
-                          setProjectEditorOpen(true);
+                          setEditingHeroIdx(idx);
+                          setHeroForm({ ...slide });
                         }}
-                        className="text-xs h-7 border-accent/50 text-accent hover:bg-accent hover:text-accent-foreground cursor-pointer"
+                        className="h-7 text-xs gap-1 cursor-pointer"
                       >
-                        <Pencil className="size-3 mr-1" /> Edit Spotlight Project
+                        <Pencil className="size-3" />
+                        <span>Edit Slide</span>
                       </Button>
                     </div>
-                  )}
-
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-                    {/* Left: 16/10 Photo */}
-                    <div className="relative lg:col-span-7 aspect-[16/10] overflow-hidden bg-stone border border-border">
-                      <DriveImage
-                        src={customSpotlightPhoto || spotlightProject.hero_image}
-                        alt={spotlightProject.title}
-                        className="size-full object-cover transition-transform duration-700 hover:scale-105"
-                        wrapperClassName="size-full"
-                      />
-                      {editMode && (
-                        <div className="absolute top-3 right-3 z-20">
-                          <Button
-                            size="sm"
-                            onClick={() => {
-                              setActiveSlotTarget({
-                                slotType: "spotlight",
-                                targetId: spotlightProject._id || spotlightProject.slug,
-                                title: `Spotlight: ${spotlightProject.title}`,
-                                currentUrl: customSpotlightPhoto || spotlightProject.hero_image,
-                              });
-                              setMediaPickerOpen(true);
-                            }}
-                            className="bg-black/85 hover:bg-black text-white text-[11px] border border-white/20 shadow-md backdrop-blur-sm h-7 cursor-pointer"
-                          >
-                            <ImageIcon className="size-3 mr-1 text-accent" /> Replace Spotlight Photo
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Right: Narrative */}
-                    <div className="lg:col-span-5 space-y-5">
-                      <p className="eyebrow">EDITORIAL SPOTLIGHT</p>
-                      
-                      <h3
-                        onClick={() => {
-                          if (editMode) {
-                            setEditingProject({
-                              id: spotlightProject._id || spotlightProject.slug,
-                              title: spotlightProject.title,
-                              subtitle: spotlightProject.subtitle || "",
-                              spaceType: spotlightProject.space_type || "",
-                              location: spotlightProject.location || "",
-                              areaSqft: spotlightProject.area_sqft || 0,
-                              year: spotlightProject.year || 2026,
-                              summary: spotlightProject.summary || "",
-                              heroImage: spotlightProject.hero_image,
-                            });
-                            setProjectEditorOpen(true);
-                          }
-                        }}
-                        className={cn(
-                          "font-display text-2xl sm:text-4xl font-light text-foreground tracking-tight leading-[1.15]",
-                          editMode && "cursor-pointer hover:text-accent transition-colors"
-                        )}
-                      >
-                        {spotlightProject.title}
-                      </h3>
-
-                      {spotlightProject.subtitle && (
-                        <p className="font-editorial text-base sm:text-lg italic text-foreground/85 font-light">
-                          {spotlightProject.subtitle}
-                        </p>
-                      )}
-
-                      <p className="text-sm leading-relaxed text-muted-foreground font-light">
-                        {spotlightProject.summary ||
-                          "A sequence of flowing spatial chambers defined by vein-matched Roman travertine portals and custom cast brass pull handles."}
-                      </p>
-
-                      <div className="pt-2 flex flex-wrap gap-4 text-xs uppercase tracking-wider text-muted-foreground font-medium">
-                        <span>TYPOLOGY: {spotlightProject.space_type || "COMMERCIAL OFFICE"}</span>
-                        <span>·</span>
-                        <span>LOCATION: {spotlightProject.location || "YAGNIK ROAD, RAJKOT"}</span>
-                      </div>
-
-                      <div className="pt-4">
-                        <Button className="inline-flex items-center gap-2.5 bg-foreground px-6 py-3.5 text-xs uppercase tracking-[0.2em] text-background pointer-events-none font-medium">
-                          <span>View Case Study</span>
-                          <ArrowRight className="size-3.5" />
-                        </Button>
-                      </div>
-                    </div>
                   </div>
-                </div>
-              </section>
-            )}
+                ))}
+              </div>
+            </div>
 
-            {/* ===================================================================
-                SECTION 06 — PRACTICE DISCIPLINES (Services)
-                =================================================================== */}
-            <section className="py-10 sm:py-14 bg-background border-t border-border">
-              <div className="mx-auto max-w-[1720px] px-5 sm:px-8 lg:px-12 xl:px-16">
-                <div className="flex flex-wrap items-end justify-between gap-6 pb-6 border-b border-border">
-                  <div>
-                    <p className="eyebrow">PRACTICE DISCIPLINES</p>
-                    <h2 className="mt-2 text-2xl sm:text-4xl font-display font-light text-foreground tracking-tight">
-                      Disciplines & Scope of Practice
-                    </h2>
+            {/* -------------------------------------------------------------------
+                SECTION 02: ONE-STOP SHOP OFFERINGS
+                ------------------------------------------------------------------- */}
+            <div id="ctrl-offerings" className="rounded-xl border border-border bg-card p-6 shadow-2xs space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="size-2 rounded-full bg-accent" />
+                    <span className="text-xs font-mono uppercase tracking-wider text-accent font-semibold">
+                      Section 02 · Service Pillars
+                    </span>
                   </div>
-                  <span className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-foreground font-semibold pointer-events-none">
-                    Full Service Overview <ArrowRight className="size-3.5" />
-                  </span>
-                </div>
-
-                <div className="pt-6">
-                  <EditorialServicesSection services={services} />
+                  <h2 className="text-xl font-display font-light text-foreground mt-0.5">
+                    One-Stop Shop Offerings Showcase ({offerings.length} Cards)
+                  </h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Modular, Full Home, Luxury, and Value interior cards displayed on the customer home.
+                  </p>
                 </div>
               </div>
-            </section>
 
-            {/* ===================================================================
-                SECTION 07 — PROCESS / METHODOLOGY (5-Stage Architectural Process)
-                =================================================================== */}
-            <section className="border-t border-border bg-card/30 py-16 sm:py-24">
-              <div className="mx-auto max-w-[1720px] px-5 sm:px-8 lg:px-12 xl:px-16">
-                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-10 border-b border-border">
-                  <div className="max-w-2xl">
-                    <p className="eyebrow">METHODOLOGY</p>
-                    <h2 className="mt-2 text-2xl sm:text-4xl font-display font-light text-foreground tracking-tight">
-                      Our 5-Stage Architectural Process
-                    </h2>
-                    <p className="mt-3 text-xs sm:text-sm text-muted-foreground leading-relaxed font-light">
-                      From initial laser site survey through to final white-glove handover, our structured
-                      methodology eliminates ambiguity.
-                    </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {offerings.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="border border-border rounded-lg overflow-hidden bg-background flex flex-col justify-between group hover:border-accent transition-all"
+                  >
+                    <div>
+                      <div className="relative aspect-[4/3] bg-stone overflow-hidden">
+                        <DriveImage
+                          src={item.image}
+                          alt={item.title}
+                          className="size-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          wrapperClassName="size-full"
+                        />
+                        <span className="absolute top-2 left-2 bg-black/70 backdrop-blur-xs text-white text-[9px] font-mono uppercase tracking-wider px-2 py-0.5 rounded">
+                          {item.tag}
+                        </span>
+                      </div>
+
+                      <div className="p-3.5 space-y-1">
+                        <h4 className="text-sm font-display font-medium text-foreground">{item.title}</h4>
+                        <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">{item.subtitle}</p>
+                        <p className="text-[11px] font-mono text-accent truncate pt-1">{item.link}</p>
+                      </div>
+                    </div>
+
+                    <div className="p-3 pt-0 flex items-center justify-between border-t border-border/50 mt-2">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setMediaTarget({ type: "offering", index: idx });
+                          setMediaPickerOpen(true);
+                        }}
+                        className="h-7 text-xs gap-1 text-muted-foreground hover:text-foreground cursor-pointer px-2"
+                      >
+                        <ImageIcon className="size-3 text-accent" />
+                        <span>Drive Photo</span>
+                      </Button>
+
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setEditingOfferingIdx(idx);
+                          setOfferingForm({ ...item });
+                        }}
+                        className="h-7 text-xs gap-1 cursor-pointer"
+                      >
+                        <Pencil className="size-3" />
+                        <span>Edit</span>
+                      </Button>
+                    </div>
                   </div>
-                </div>
+                ))}
+              </div>
+            </div>
 
-                {/* Timeline display */}
-                <div className="pt-8">
-                  <ProcessTimeline steps={customProcessSteps} />
+            {/* -------------------------------------------------------------------
+                SECTION 03: ARCHITECTURAL FILMS & SPATIAL MOTION STUDY
+                ------------------------------------------------------------------- */}
+            <div id="ctrl-films" className="rounded-xl border border-border bg-card p-6 shadow-2xs space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="size-2 rounded-full bg-accent" />
+                    <span className="text-xs font-mono uppercase tracking-wider text-accent font-semibold">
+                      Section 03 · Motion Studio
+                    </span>
+                  </div>
+                  <h2 className="text-xl font-display font-light text-foreground mt-0.5">
+                    Architectural Films & Videos ({films.length} Films)
+                  </h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Spatial motion reels from Google Drive or YouTube that showcase atmospheric interior lighting and walkthroughs.
+                  </p>
                 </div>
+              </div>
 
-                {/* Edit Controls for Process Steps */}
-                {editMode && (
-                  <div className="mt-8 pt-6 border-t border-border/60">
-                    <p className="text-xs uppercase tracking-wider text-muted-foreground font-mono mb-3">
-                      Manage Process Steps (Click to Edit):
-                    </p>
-                    <div className="flex flex-wrap gap-2.5">
-                      {customProcessSteps.map((step, idx) => (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {films.map((film, idx) => (
+                  <div
+                    key={idx}
+                    className="border border-border rounded-lg overflow-hidden bg-background flex flex-col justify-between group hover:border-accent transition-all p-3.5 space-y-3"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between text-xs font-mono text-accent">
+                        <span>Film 0{idx + 1}</span>
+                        <Film className="size-3.5" />
+                      </div>
+                      <h4 className="text-sm font-display font-medium text-foreground mt-1">{film.title}</h4>
+                      <p className="text-[11px] font-mono text-muted-foreground mt-0.5 flex items-center gap-1">
+                        <MapPin className="size-3 text-accent" />
+                        <span>{film.location || "Mumbai HQ"}</span>
+                        <span>·</span>
+                        <span>{film.category}</span>
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-2 line-clamp-2 leading-relaxed">
+                        {film.description}
+                      </p>
+                    </div>
+
+                    <div className="pt-2 border-t border-border flex items-center justify-between">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setEditingFilmIdx(idx);
+                          setReelPickerOpen(true);
+                        }}
+                        className="h-7 text-xs gap-1 cursor-pointer w-full"
+                      >
+                        <Film className="size-3 text-accent" />
+                        <span>Select Drive Reel</span>
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* -------------------------------------------------------------------
+                SECTION 04: DESIGN IDEAS BENTO GRID
+                ------------------------------------------------------------------- */}
+            <div id="ctrl-designIdeas" className="rounded-xl border border-border bg-card p-6 shadow-2xs space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="size-2 rounded-full bg-accent" />
+                    <span className="text-xs font-mono uppercase tracking-wider text-accent font-semibold">
+                      Section 04 · Inspiration Bento Grid
+                    </span>
+                  </div>
+                  <h2 className="text-xl font-display font-light text-foreground mt-0.5">
+                    Design Ideas Spaces (6 Curated Rooms)
+                  </h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Living Room, Master Bedroom, False Ceiling, Signature Lounge, Kitchen, and Wardrobe bento tiles.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {(Object.keys(designIdeas) as Array<keyof DesignIdeasConfig>).map((roomKey) => {
+                  const card = designIdeas[roomKey];
+                  return (
+                    <div
+                      key={roomKey}
+                      className="border border-border rounded-lg overflow-hidden bg-background flex flex-col justify-between group hover:border-accent transition-all"
+                    >
+                      <div>
+                        <div className="relative aspect-[16/10] bg-stone overflow-hidden">
+                          <DriveImage
+                            src={card.image}
+                            alt={card.title}
+                            className="size-full object-cover group-hover:scale-105 transition-transform duration-500"
+                            wrapperClassName="size-full"
+                          />
+                          <span className="absolute top-2 left-2 bg-black/70 backdrop-blur-xs text-white text-[9px] font-mono uppercase tracking-wider px-2 py-0.5 rounded">
+                            {card.badge}
+                          </span>
+                        </div>
+
+                        <div className="p-3.5 space-y-1">
+                          <h4 className="text-sm font-display font-medium text-foreground">{card.title}</h4>
+                          <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">{card.caption}</p>
+                        </div>
+                      </div>
+
+                      <div className="p-3 pt-0 flex items-center justify-between border-t border-border/50 mt-2">
                         <Button
-                          key={step._id || idx}
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setMediaTarget({ type: "designIdea", roomKey });
+                            setMediaPickerOpen(true);
+                          }}
+                          className="h-7 text-xs gap-1 text-muted-foreground hover:text-foreground cursor-pointer px-2"
+                        >
+                          <ImageIcon className="size-3 text-accent" />
+                          <span>Drive Photo</span>
+                        </Button>
+
+                        <Button
                           size="sm"
                           variant="outline"
                           onClick={() => {
-                            setEditingProcessIndex(idx);
-                            setProcessForm({
-                              number: step.number || String(idx + 1).padStart(2, "0"),
-                              title: step.title,
-                              timeline: step.timeline || "",
-                              description: step.description,
-                            });
-                            setProcessDialogOpen(true);
+                            setEditingRoomKey(roomKey);
+                            setRoomForm({ ...card });
                           }}
-                          className="text-xs h-8 bg-card border-border/80 text-foreground hover:border-accent hover:text-accent hover:bg-accent/10 transition-colors cursor-pointer font-medium"
+                          className="h-7 text-xs gap-1 cursor-pointer"
                         >
-                          <Pencil className="size-3 mr-1.5 text-accent" />
-                          Step {step.number}: {step.title}
+                          <Pencil className="size-3" />
+                          <span>Edit</span>
                         </Button>
-                      ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* -------------------------------------------------------------------
+                SECTION 05: DELIVERED HOMES GALLERY
+                ------------------------------------------------------------------- */}
+            <div id="ctrl-deliveredHomes" className="rounded-xl border border-border bg-card p-6 shadow-2xs space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="size-2 rounded-full bg-accent" />
+                    <span className="text-xs font-mono uppercase tracking-wider text-accent font-semibold">
+                      Section 05 · Portfolio Showcase
+                    </span>
+                  </div>
+                  <h2 className="text-xl font-display font-light text-foreground mt-0.5">
+                    Delivered Homes Gallery ({deliveredHomes.length} Showcase Homes)
+                  </h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Completed penthouses, sky villas, and private residences showcased on the home page.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {deliveredHomes.map((home, idx) => (
+                  <div
+                    key={idx}
+                    className="border border-border rounded-lg overflow-hidden bg-background flex flex-col justify-between group hover:border-accent transition-all"
+                  >
+                    <div>
+                      <div className="relative aspect-[3/4] bg-stone overflow-hidden">
+                        <DriveImage
+                          src={home.image}
+                          alt={home.title}
+                          className="size-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          wrapperClassName="size-full"
+                        />
+                        <div className="absolute bottom-2 left-2 right-2 bg-black/75 backdrop-blur-xs text-white p-2 rounded text-xs space-y-0.5">
+                          <p className="font-display font-medium text-white truncate">{home.title}</p>
+                          <p className="text-[10px] font-mono text-stone-300">
+                            {home.location} · {home.area}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="p-3 flex items-center justify-between border-t border-border/50">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setMediaTarget({ type: "delivered", index: idx });
+                          setMediaPickerOpen(true);
+                        }}
+                        className="h-7 text-xs gap-1 text-muted-foreground hover:text-foreground cursor-pointer px-2"
+                      >
+                        <ImageIcon className="size-3 text-accent" />
+                        <span>Drive Photo</span>
+                      </Button>
+
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setEditingDeliveredIdx(idx);
+                          setDeliveredForm({ ...home });
+                        }}
+                        className="h-7 text-xs gap-1 cursor-pointer"
+                      >
+                        <Pencil className="size-3" />
+                        <span>Edit</span>
+                      </Button>
                     </div>
                   </div>
-                )}
+                ))}
               </div>
-            </section>
+            </div>
 
-            {/* ===================================================================
-                SECTION 08 — MATERIALITY & CRAFT (Tactile Material Provenance)
-                =================================================================== */}
-            <section className="border-t border-border bg-background py-16 sm:py-24">
-              <div className="mx-auto max-w-[1720px] px-5 sm:px-8 lg:px-12 xl:px-16">
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-10 border-b border-border">
-                  <div>
-                    <p className="eyebrow">MATERIALITY & CRAFT</p>
-                    <h2 className="mt-2 text-2xl sm:text-4xl font-display font-light text-foreground tracking-tight">
-                      Tactile Material Provenance
-                    </h2>
+            {/* -------------------------------------------------------------------
+                SECTION 06: STUDIO ADVANTAGE GUARANTEES
+                ------------------------------------------------------------------- */}
+            <div id="ctrl-guarantees" className="rounded-xl border border-border bg-card p-6 shadow-2xs space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="size-2 rounded-full bg-accent" />
+                    <span className="text-xs font-mono uppercase tracking-wider text-accent font-semibold">
+                      Section 06 · Studio Assurances
+                    </span>
                   </div>
-                  <p className="text-xs sm:text-sm text-muted-foreground max-w-md font-light">
-                    Every stone slab, timber flitch, and patinated metal profile is selected directly from quarries and mills.
+                  <h2 className="text-xl font-display font-light text-foreground mt-0.5">
+                    Studio Advantage & Guarantees ({guarantees.length} Commitments)
+                  </h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    10-year warranty, 45-day move-in assurance, 154+ QA checks, and zero hidden costs.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {guarantees.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="border border-border rounded-lg bg-background p-4 flex flex-col justify-between group hover:border-accent transition-all space-y-3"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between text-accent">
+                        <span className="text-[11px] font-mono font-semibold">Advantage 0{idx + 1}</span>
+                        <ShieldCheck className="size-4" />
+                      </div>
+                      <h4 className="text-sm font-display font-medium text-foreground mt-2">{item.title}</h4>
+                      <p className="text-xs text-muted-foreground leading-relaxed mt-1">{item.description}</p>
+                    </div>
+
+                    <div className="pt-2 border-t border-border flex justify-end">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setEditingGuaranteeIdx(idx);
+                          setGuaranteeForm({ ...item });
+                        }}
+                        className="h-7 text-xs gap-1 cursor-pointer"
+                      >
+                        <Pencil className="size-3" />
+                        <span>Edit Text</span>
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* -------------------------------------------------------------------
+                SECTION 07: 4-STEP TURNKEY JOURNEY
+                ------------------------------------------------------------------- */}
+            <div id="ctrl-process" className="rounded-xl border border-border bg-card p-6 shadow-2xs space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="size-2 rounded-full bg-accent" />
+                    <span className="text-xs font-mono uppercase tracking-wider text-accent font-semibold">
+                      Section 07 · Client Journey
+                    </span>
+                  </div>
+                  <h2 className="text-xl font-display font-light text-foreground mt-0.5">
+                    Turnkey Design Journey ({processSteps.length} Steps)
+                  </h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Step-by-step process: Meet Architect, 3D Walkthrough & BOQ, Off-Site CNC, and White-Glove Handover.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {processSteps.map((step, idx) => (
+                  <div
+                    key={idx}
+                    className="border border-border rounded-lg bg-background p-4 flex flex-col justify-between group hover:border-accent transition-all space-y-3"
+                  >
+                    <div>
+                      <div className="font-mono text-2xl font-light text-accent">{step.step}</div>
+                      <h4 className="text-sm font-display font-medium text-foreground mt-1">{step.title}</h4>
+                      <p className="text-xs text-muted-foreground leading-relaxed mt-1">{step.desc}</p>
+                    </div>
+
+                    <div className="pt-2 border-t border-border flex justify-end">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setEditingProcessIdx(idx);
+                          setProcessForm({ ...step });
+                        }}
+                        className="h-7 text-xs gap-1 cursor-pointer"
+                      >
+                        <Pencil className="size-3" />
+                        <span>Edit Step</span>
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* -------------------------------------------------------------------
+                SECTION 08: TRENDING ARTICLES / JOURNAL
+                ------------------------------------------------------------------- */}
+            <div id="ctrl-articles" className="rounded-xl border border-border bg-card p-6 shadow-2xs space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="size-2 rounded-full bg-accent" />
+                    <span className="text-xs font-mono uppercase tracking-wider text-accent font-semibold">
+                      Section 08 · Editorial Journal
+                    </span>
+                  </div>
+                  <h2 className="text-xl font-display font-light text-foreground mt-0.5">
+                    Trending Interior Designs & Articles ({articles.length} Articles)
+                  </h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Editorial articles with photos, dates, and read times displayed in the trending section.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {articles.map((art, idx) => (
+                  <div
+                    key={idx}
+                    className="border border-border rounded-lg overflow-hidden bg-background flex flex-col justify-between group hover:border-accent transition-all"
+                  >
+                    <div>
+                      <div className="relative aspect-[16/10] bg-stone overflow-hidden">
+                        <DriveImage
+                          src={art.image}
+                          alt={art.title}
+                          className="size-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          wrapperClassName="size-full"
+                        />
+                      </div>
+
+                      <div className="p-3.5 space-y-1">
+                        <h4 className="text-xs font-display font-medium text-foreground line-clamp-2 leading-snug">
+                          {art.title}
+                        </h4>
+                        <p className="text-[10px] font-mono text-muted-foreground pt-1">
+                          {art.date} · {art.readTime}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="p-3 pt-0 flex items-center justify-between border-t border-border/50 mt-2">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setMediaTarget({ type: "article", index: idx });
+                          setMediaPickerOpen(true);
+                        }}
+                        className="h-7 text-xs gap-1 text-muted-foreground hover:text-foreground cursor-pointer px-2"
+                      >
+                        <ImageIcon className="size-3 text-accent" />
+                        <span>Drive Photo</span>
+                      </Button>
+
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setEditingArticleIdx(idx);
+                          setArticleForm({ ...art });
+                        }}
+                        className="h-7 text-xs gap-1 cursor-pointer"
+                      >
+                        <Pencil className="size-3" />
+                        <span>Edit</span>
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* -------------------------------------------------------------------
+                SECTION 09: CONSULTATION BANNER
+                ------------------------------------------------------------------- */}
+            <div id="ctrl-consultation" className="rounded-xl border border-border bg-card p-6 shadow-2xs space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="size-2 rounded-full bg-accent" />
+                    <span className="text-xs font-mono uppercase tracking-wider text-accent font-semibold">
+                      Section 09 · Final CTA Banner
+                    </span>
+                  </div>
+                  <h2 className="text-xl font-display font-light text-foreground mt-0.5">
+                    Consultation & Contact Banner
+                  </h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    The call-to-action banner at the bottom of the customer homepage.
                   </p>
                 </div>
 
-                <div className="pt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-                  {customMaterials.map((m, idx) => (
-                    <div
-                      key={m._id || idx}
-                      className="group border border-border/80 bg-card/60 rounded-sm overflow-hidden hover:border-accent/60 transition-all duration-500"
-                    >
-                      <div className="aspect-[4/3] overflow-hidden bg-stone relative">
-                        <DriveImage
-                          src={m.image}
-                          alt={m.name}
-                          className="size-full object-cover transition-transform duration-700 group-hover:scale-105"
-                          wrapperClassName="size-full"
-                        />
-                        {editMode && (
-                          <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
-                            <Button
-                              size="sm"
-                              onClick={() => {
-                                setActiveSlotTarget({
-                                  slotType: "material",
-                                  index: idx,
-                                  title: `Material: ${m.name}`,
-                                  currentUrl: m.image,
-                                });
-                                setMediaPickerOpen(true);
-                              }}
-                              className="bg-black/85 hover:bg-black text-white text-[10px] border border-white/20 h-6 px-2 cursor-pointer shadow-md"
-                            >
-                              <ImageIcon className="size-3 mr-1 text-accent" /> Change Texture
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => {
-                                setEditingMaterialIndex(idx);
-                                setMaterialForm({
-                                  name: m.name,
-                                  category: m.category,
-                                  provenance: m.provenance,
-                                  description: m.description,
-                                });
-                                setMaterialDialogOpen(true);
-                              }}
-                              className="bg-black/85 hover:bg-black text-white text-[10px] border border-white/20 h-6 px-2 cursor-pointer shadow-md"
-                            >
-                              <Pencil className="size-3 text-accent" />
-                            </Button>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="p-6 space-y-2.5">
-                        <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-accent font-mono font-medium">
-                          <span>{m.category}</span>
-                          <span className="text-muted-foreground/80 font-normal">{m.provenance}</span>
-                        </div>
-                        <h4 className="font-display text-xl text-foreground font-light">{m.name}</h4>
-                        <p className="text-xs sm:text-[13px] text-muted-foreground leading-relaxed font-light line-clamp-3">
-                          {m.description}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </section>
-
-            {/* ===================================================================
-                SECTION 09 — BEFORE / AFTER TRANSFORMATION
-                =================================================================== */}
-            <section className="border-t border-border bg-card/20 py-16 sm:py-24">
-              <div className="mx-auto max-w-[1720px] px-5 sm:px-8 lg:px-12 xl:px-16">
-                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-10 border-b border-border">
-                  <div className="max-w-2xl">
-                    <p className="eyebrow">TRANSFORMATION</p>
-                    <h2 className="mt-2 text-2xl sm:text-4xl font-display font-light text-foreground tracking-tight">
-                      From Bare Shell to Architectural Sanctuary
-                    </h2>
-                    <p className="mt-3 text-xs sm:text-sm text-muted-foreground leading-relaxed font-light">
-                      Slide the divider below to inspect the transformation.
-                    </p>
-                  </div>
-
-                  {editMode && (
-                    <div className="flex items-center gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setActiveSlotTarget({
-                            slotType: "before_image",
-                            title: "Transformation 'Before' Photo",
-                            currentUrl: customBeforePhoto,
-                          });
-                          setMediaPickerOpen(true);
-                        }}
-                        className="text-xs h-8 bg-card text-foreground border-border hover:border-accent hover:text-accent hover:bg-accent/10 transition-colors cursor-pointer"
-                      >
-                        <ImageIcon className="size-3.5 mr-1.5 text-accent" /> Change 'Before'
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setActiveSlotTarget({
-                            slotType: "after_image",
-                            title: "Transformation 'After' Photo",
-                            currentUrl: customAfterPhoto,
-                          });
-                          setMediaPickerOpen(true);
-                        }}
-                        className="text-xs h-8 bg-card text-foreground border-border hover:border-accent hover:text-accent hover:bg-accent/10 transition-colors cursor-pointer"
-                      >
-                        <ImageIcon className="size-3.5 mr-1.5 text-accent" /> Change 'After'
-                      </Button>
-                    </div>
-                  )}
-                </div>
-
-                <div className="pt-8">
-                  <BeforeAfterSlider
-                    beforeUrl={customBeforePhoto}
-                    afterUrl={customAfterPhoto}
-                    beforeLabel={draftHome.beforeLabel || "BEFORE EXECUTION"}
-                    afterLabel={draftHome.afterLabel || "COMPLETED SANCTUARY"}
-                    caption={draftHome.beforeAfterCaption || "The Shah Residence, Ahmedabad · 6,400 sq ft transformation"}
-                    aspectRatio="aspect-[16/9] sm:aspect-[21/10]"
-                  />
-                </div>
-
-                {editMode && (
-                  <div className="mt-4 flex justify-end">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        setActiveTextSlot({
-                          field: "beforeAfterCaption",
-                          label: "Transformation Caption",
-                          value:
-                            draftHome.beforeAfterCaption ||
-                            "The Shah Residence, Ahmedabad · 6,400 sq ft transformation",
-                        });
-                        setTextEditorOpen(true);
-                      }}
-                      className="text-xs text-muted-foreground hover:text-accent cursor-pointer"
-                    >
-                      <Pencil className="size-3 mr-1.5 text-accent" /> Edit Slider Caption
-                    </Button>
-                  </div>
-                )}
-              </div>
-            </section>
-
-            {/* ===================================================================
-                SECTION 10 — ABOUT THE STUDIO / PHILOSOPHY
-                =================================================================== */}
-            <section className="border-t border-border bg-background py-16 sm:py-24">
-              <div className="mx-auto max-w-[1720px] px-5 sm:px-8 lg:px-12 xl:px-16">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
-                  {/* Card 1 */}
-                  <div
-                    onClick={() => {
-                      if (editMode) {
-                        setActiveTextSlot({
-                          field: "philosophy1Heading",
-                          label: "Philosophy #1 Heading",
-                          value: draftHome.philosophy1Heading || "Stone, Timber & Lime",
-                        });
-                        setTextEditorOpen(true);
-                      }
-                    }}
-                    className={cn(
-                      "border-t border-accent/60 pt-6 space-y-3 p-2 rounded transition-all",
-                      editMode && "cursor-pointer hover:bg-card/40 border border-transparent hover:border-accent/30"
-                    )}
-                  >
-                    <span className="font-mono text-xs text-accent font-semibold">
-                      {draftHome.philosophy1Title || "01 / HONEST MATERIALS"}
-                    </span>
-                    <h4 className="font-display text-xl text-foreground font-light">
-                      {draftHome.philosophy1Heading || "Stone, Timber & Lime"}
-                    </h4>
-                    <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed font-light">
-                      {draftHome.philosophy1Text ||
-                        "We select genuine materials that age with grace. Vein-cut Roman travertine, fumed European oak, and patinated architectural bronze."}
-                    </p>
-                  </div>
-
-                  {/* Card 2 */}
-                  <div
-                    onClick={() => {
-                      if (editMode) {
-                        setActiveTextSlot({
-                          field: "philosophy2Heading",
-                          label: "Philosophy #2 Heading",
-                          value: draftHome.philosophy2Heading || "Daylight as Structure",
-                        });
-                        setTextEditorOpen(true);
-                      }
-                    }}
-                    className={cn(
-                      "border-t border-accent/60 pt-6 space-y-3 p-2 rounded transition-all",
-                      editMode && "cursor-pointer hover:bg-card/40 border border-transparent hover:border-accent/30"
-                    )}
-                  >
-                    <span className="font-mono text-xs text-accent font-semibold">
-                      {draftHome.philosophy2Title || "02 / LIGHT & VOLUME"}
-                    </span>
-                    <h4 className="font-display text-xl text-foreground font-light">
-                      {draftHome.philosophy2Heading || "Daylight as Structure"}
-                    </h4>
-                    <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed font-light">
-                      {draftHome.philosophy2Text ||
-                        "Every space is shaped around natural illumination vectors and low-glare 2400K–2700K ambient luminaire layers for evening calm."}
-                    </p>
-                  </div>
-
-                  {/* Card 3 */}
-                  <div
-                    onClick={() => {
-                      if (editMode) {
-                        setActiveTextSlot({
-                          field: "philosophy3Heading",
-                          label: "Philosophy #3 Heading",
-                          value: draftHome.philosophy3Heading || "End-to-End Custody",
-                        });
-                        setTextEditorOpen(true);
-                      }
-                    }}
-                    className={cn(
-                      "border-t border-accent/60 pt-6 space-y-3 p-2 rounded transition-all",
-                      editMode && "cursor-pointer hover:bg-card/40 border border-transparent hover:border-accent/30"
-                    )}
-                  >
-                    <span className="font-mono text-xs text-accent font-semibold">
-                      {draftHome.philosophy3Title || "03 / TURNKEY RIGOR"}
-                    </span>
-                    <h4 className="font-display text-xl text-foreground font-light">
-                      {draftHome.philosophy3Heading || "End-to-End Custody"}
-                    </h4>
-                    <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed font-light">
-                      {draftHome.philosophy3Text ||
-                        "From structural drawings to bespoke furniture fabrication and white-glove styling, our single-source governance guarantees zero friction."}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* ===================================================================
-                SECTION 11 — CLIENT PERSPECTIVES (Testimonials)
-                =================================================================== */}
-            <section className="border-t border-border bg-card/30 py-16 sm:py-20">
-              <div className="mx-auto max-w-[1720px] px-5 sm:px-8 lg:px-12 xl:px-16">
-                <div className="flex items-center justify-between pb-8">
-                  <p className="eyebrow">CLIENT PERSPECTIVES</p>
-                  {editMode && (
-                    <Badge variant="outline" className="text-[11px] font-mono text-muted-foreground">
-                      Click any testimonial to edit quote & client name
-                    </Badge>
-                  )}
-                </div>
-
-                <div className="grid gap-10 md:grid-cols-3 max-w-6xl mx-auto">
-                  {customTestimonials.slice(0, 3).map((t, idx) => (
-                    <div
-                      key={t._id || idx}
-                      onClick={() => {
-                        if (editMode) {
-                          setEditingTestimonialIndex(idx);
-                          setTestimonialForm({
-                            quote: t.quote || t.text || "",
-                            author: t.author || t.clientName || "",
-                            project: t.project || t.projectTitle || "",
-                            location: t.location || "",
-                          });
-                          setTestimonialDialogOpen(true);
-                        }
-                      }}
-                      className={cn(
-                        "flex flex-col justify-between border-l-2 border-accent/80 bg-card/40 p-6 rounded-r-md transition-all duration-300",
-                        editMode && "cursor-pointer hover:bg-card/80 hover:shadow-lg border hover:border-accent/40"
-                      )}
-                    >
-                      <p className="font-editorial text-base sm:text-lg font-light italic text-foreground leading-relaxed">
-                        “{t.quote || t.text}”
-                      </p>
-                      <div className="mt-6 pt-4 border-t border-border/50 flex items-center justify-between">
-                        <div>
-                          <p className="font-display text-sm text-foreground font-medium">{t.author || t.clientName}</p>
-                          <p className="text-[11px] uppercase tracking-wider text-muted-foreground mt-0.5 font-light">
-                            {t.project || t.projectTitle} · {t.location}
-                          </p>
-                        </div>
-                        {editMode && <Pencil className="size-3 text-accent" />}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </section>
-
-            {/* ===================================================================
-                SECTION 13 — PHOTO VAULT & ARCHITECTURAL DISPATCH
-                =================================================================== */}
-            <section className="border-t border-border bg-background py-16 sm:py-24">
-              <div className="mx-auto max-w-[1400px] px-5 sm:px-8">
-                <div className="flex flex-wrap items-end justify-between gap-4 pb-10 border-b border-border">
-                  <div>
-                    <p className="eyebrow flex items-center gap-2">
-                      <Instagram className="size-3 text-accent" /> STUDIO DISPATCH
-                    </p>
-                    <h2 className="mt-2 text-2xl sm:text-4xl font-display font-normal text-foreground">
-                      Material Studies & Site Dispatch
-                    </h2>
-                  </div>
-                  <span className="inline-flex items-center gap-2 text-xs sm:text-sm uppercase tracking-[0.08em] text-accent font-semibold pointer-events-none">
-                    Follow Right Angle Design Studio on Instagram <ArrowUpRight className="size-3.5" />
-                  </span>
-                </div>
-
-                <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-6">
-                  {GOOGLE_DRIVE_PHOTOS.slice(0, 6).map((item, idx) => (
-                    <div
-                      key={idx}
-                      className={cn(
-                        "group relative aspect-square overflow-hidden bg-secondary/30 border border-border/60",
-                        idx >= 4 && "hidden lg:block"
-                      )}
-                    >
-                      <DriveImage
-                        src={item.url}
-                        alt={item.caption || item.title || "Studio Dispatch"}
-                        className="size-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-                        wrapperClassName="size-full"
-                      />
-                      <div className="absolute inset-0 bg-black/80 opacity-0 transition-opacity duration-300 group-hover:opacity-100 flex items-end p-3">
-                        <p className="text-xs text-white line-clamp-2 leading-snug font-medium">
-                          {item.caption || item.title}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </section>
-
-            {/* ===================================================================
-                SECTION 14 — CONSULTATION & STUDIO CONTACT
-                =================================================================== */}
-            <section className="border-t border-border bg-card/40 py-16 sm:py-24">
-              <div className="mx-auto max-w-[1400px] px-5 sm:px-8">
-                <div className="grid gap-12 lg:grid-cols-12 items-center">
-                  <div className="lg:col-span-8 space-y-4">
-                    <p className="eyebrow">INITIATE AN ARCHITECTURAL COMMISSION</p>
-                    <div
-                      onClick={() => {
-                        if (editMode) {
-                          setActiveTextSlot({
-                            field: "consultationHeading",
-                            label: "Consultation Callout Heading",
-                            value:
-                              draftHome.consultationHeading ||
-                              "Ready to begin your architectural sanctuary?",
-                          });
-                          setTextEditorOpen(true);
-                        }
-                      }}
-                      className={cn(
-                        "font-display text-2xl sm:text-4xl text-foreground font-light leading-tight",
-                        editMode && "cursor-pointer hover:text-accent transition-colors"
-                      )}
-                    >
-                      <span>{draftHome.consultationHeading || "Ready to begin your architectural sanctuary?"}</span>
-                      {editMode && <Pencil className="inline size-3.5 ml-2 text-accent" />}
-                    </div>
-
-                    <p className="text-sm text-muted-foreground font-light max-w-xl">
-                      Founded and directed by Principal Architect <strong className="text-foreground font-medium">Ravi Pipaliya</strong>, Right Angle Design Studio provides single-source turnkey accountability across India.
-                    </p>
-
-                    <div className="pt-4 flex flex-wrap gap-6 text-xs uppercase tracking-wider text-foreground font-medium">
-                      <div
-                        onClick={() => {
-                          if (editMode) {
-                            setActiveTextSlot({
-                              field: "consultationPhone",
-                              label: "Studio Phone / WhatsApp",
-                              value: draftHome.consultationPhone || "+91 95375 86804",
-                            });
-                            setTextEditorOpen(true);
-                          }
-                        }}
-                        className={cn(
-                          "flex items-center gap-2",
-                          editMode && "cursor-pointer hover:text-accent transition-colors"
-                        )}
-                      >
-                        <Phone className="size-3.5 text-accent" />
-                        <span>{draftHome.consultationPhone || "+91 95375 86804"}</span>
-                      </div>
-
-                      <div
-                        onClick={() => {
-                          if (editMode) {
-                            setActiveTextSlot({
-                              field: "consultationEmail",
-                              label: "Studio Email",
-                              value: draftHome.consultationEmail || "rightangle011@gmail.com",
-                            });
-                            setTextEditorOpen(true);
-                          }
-                        }}
-                        className={cn(
-                          "flex items-center gap-2",
-                          editMode && "cursor-pointer hover:text-accent transition-colors"
-                        )}
-                      >
-                        <Mail className="size-3.5 text-accent" />
-                        <span>{draftHome.consultationEmail || "rightangle011@gmail.com"}</span>
-                      </div>
-
-                      <div className="flex items-center gap-2 text-muted-foreground">
-                        <MapPin className="size-3.5 text-accent" />
-                        <span>Mumbai · Ahmedabad · Bengaluru</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="lg:col-span-4 flex flex-col gap-3">
-                    <Button className="bg-accent text-accent-foreground uppercase tracking-widest text-xs font-semibold py-4 pointer-events-none">
-                      Schedule Private Consultation
-                    </Button>
-                    <p className="text-[11px] text-muted-foreground text-center font-mono">
-                      Direct Principal Custody · Turnkey Delivery
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* Simulated Public Footer */}
-            <footer className="border-t border-border bg-background py-8 px-6 text-center text-xs text-muted-foreground font-light">
-              <div className="flex flex-col sm:flex-row items-center justify-between max-w-[1400px] mx-auto gap-4">
-                <BrandLogo variant="horizontal" size="sm" />
-                <p>© 2026 RIGHT ANGLE DESIGN STUDIO. All architectural commissions reserved.</p>
-                <div className="flex gap-4 uppercase tracking-wider text-[10px]">
-                  <span>Terms</span>
-                  <span>·</span>
-                  <span>Privacy</span>
-                  <span>·</span>
-                  <span>Sitemap</span>
-                </div>
-              </div>
-            </footer>
-          </div>
-        </div>
-
-      {/* =======================================================================
-          MODALS & DIALOGS
-          ======================================================================= */}
-
-      {/* Google Drive Media Picker Modal */}
-      <MediaPickerModal
-        open={mediaPickerOpen}
-        onOpenChange={setMediaPickerOpen}
-        title={activeSlotTarget?.title || "Choose Google Drive Photograph"}
-        currentUrl={activeSlotTarget?.currentUrl}
-        onSelectMedia={(photoUrl) => {
-          handleSelectMedia(photoUrl);
-          setMediaPickerOpen(false);
-        }}
-      />
-
-      {/* Google Drive Reel Picker Modal */}
-      <DriveReelPickerModal
-        open={reelPickerOpen}
-        onOpenChange={setReelPickerOpen}
-        onSelectReel={handleSelectDriveReel}
-        currentStreamUrl={filmForm.streamUrl}
-      />
-
-      {/* Project Editor Dialog (Screenshots 2 & 3) */}
-      <Dialog open={projectEditorOpen} onOpenChange={setProjectEditorOpen}>
-        <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="font-display font-light text-xl">
-              Edit Project: {editingProject?.title || "Architectural Project"}
-            </DialogTitle>
-            <DialogDescription className="text-xs">
-              Modify project title, typology, location, area, summary, and cover photograph.
-            </DialogDescription>
-          </DialogHeader>
-
-          {editingProject && (
-            <div className="py-4 space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="col-span-2">
-                  <label className="font-mono uppercase text-muted-foreground">Project Title</label>
-                  <Input
-                    value={editingProject.title}
-                    onChange={(e) => setEditingProject((prev) => (prev ? { ...prev, title: e.target.value } : null))}
-                    className="mt-1 font-display text-base"
-                    placeholder="e.g. Mehta Executive Suite"
-                  />
-                </div>
-
-                <div className="col-span-2">
-                  <label className="font-mono uppercase text-muted-foreground">Subtitle / Architectural Concept</label>
-                  <Input
-                    value={editingProject.subtitle}
-                    onChange={(e) => setEditingProject((prev) => (prev ? { ...prev, subtitle: e.target.value } : null))}
-                    className="mt-1"
-                    placeholder="e.g. Boutique Financial Headquarters & Private Salon"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-mono uppercase text-muted-foreground">Typology / Space Type</label>
-                  <Input
-                    value={editingProject.spaceType}
-                    onChange={(e) => setEditingProject((prev) => (prev ? { ...prev, spaceType: e.target.value } : null))}
-                    className="mt-1"
-                    placeholder="e.g. Commercial Office or Residential Villa"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-mono uppercase text-muted-foreground">Location</label>
-                  <Input
-                    value={editingProject.location}
-                    onChange={(e) => setEditingProject((prev) => (prev ? { ...prev, location: e.target.value } : null))}
-                    className="mt-1"
-                    placeholder="e.g. Yagnik Road, Rajkot"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-mono uppercase text-muted-foreground">Area (Sq Ft)</label>
-                  <Input
-                    type="number"
-                    value={editingProject.areaSqft || ""}
-                    onChange={(e) => setEditingProject((prev) => (prev ? { ...prev, areaSqft: Number(e.target.value) } : null))}
-                    className="mt-1"
-                    placeholder="e.g. 1950"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-mono uppercase text-muted-foreground">Year</label>
-                  <Input
-                    type="number"
-                    value={editingProject.year || 2026}
-                    onChange={(e) => setEditingProject((prev) => (prev ? { ...prev, year: Number(e.target.value) } : null))}
-                    className="mt-1"
-                    placeholder="2026"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="font-mono uppercase text-muted-foreground">Summary / Narrative</label>
-                <Textarea
-                  rows={3}
-                  value={editingProject.summary}
-                  onChange={(e) => setEditingProject((prev) => (prev ? { ...prev, summary: e.target.value } : null))}
-                  className="mt-1 text-sm leading-relaxed"
-                  placeholder="A refined workspace with acoustic slat panelling, Italian marble reception desk, and private boardroom."
-                />
-              </div>
-
-              <div>
-                <label className="font-mono uppercase text-muted-foreground">Cover Photograph (Google Drive)</label>
-                <div className="mt-1 flex items-center gap-3">
-                  <Input
-                    value={editingProject.heroImage}
-                    onChange={(e) => setEditingProject((prev) => (prev ? { ...prev, heroImage: e.target.value } : null))}
-                    className="text-xs font-mono"
-                    placeholder="https://lh3.googleusercontent.com/d/..."
-                  />
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      setActiveSlotTarget({
-                        slotType: "project_cover",
-                        targetId: editingProject.id,
-                        title: `Cover Photo: ${editingProject.title}`,
-                        currentUrl: editingProject.heroImage,
-                      });
-                      setMediaPickerOpen(true);
-                    }}
-                    className="shrink-0 h-9 text-xs cursor-pointer"
-                  >
-                    <ImageIcon className="size-3.5 mr-1 text-accent" /> Pick Drive Photo
-                  </Button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setProjectEditorOpen(false)} className="cursor-pointer">
-              Cancel
-            </Button>
-            <Button onClick={handleSaveProject} className="bg-accent text-accent-foreground font-medium cursor-pointer">
-              Save Project Changes
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Architectural Film Editor Dialog */}
-      <Dialog open={filmEditorOpen} onOpenChange={setFilmEditorOpen}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="font-display font-light text-xl">
-              Edit Architectural Walkthrough Reel
-            </DialogTitle>
-            <DialogDescription className="text-xs">
-              Modify the video reel title, architectural discipline scope, location context, narrative, and video stream file.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="py-4 space-y-3.5 text-xs">
-            <div>
-              <label className="font-mono uppercase text-muted-foreground">Reel Title</label>
-              <Input
-                value={filmForm.title}
-                onChange={(e) => setFilmForm((prev) => ({ ...prev, title: e.target.value }))}
-                className="mt-1 font-display text-base"
-                placeholder="e.g. The Shah Courtyard Residence — Cinematic Walkthrough"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="font-mono uppercase text-muted-foreground">Discipline Scope</label>
-                <Input
-                  value={filmForm.category}
-                  onChange={(e) => setFilmForm((prev) => ({ ...prev, category: e.target.value }))}
-                  className="mt-1"
-                  placeholder="e.g. Residential Architecture"
-                />
-              </div>
-
-              <div>
-                <label className="font-mono uppercase text-muted-foreground">Location & Context</label>
-                <Input
-                  value={filmForm.location}
-                  onChange={(e) => setFilmForm((prev) => ({ ...prev, location: e.target.value }))}
-                  className="mt-1"
-                  placeholder="e.g. Ahmedabad, Gujarat"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="font-mono uppercase text-muted-foreground">Narrative Description</label>
-              <Textarea
-                rows={3}
-                value={filmForm.description}
-                onChange={(e) => setFilmForm((prev) => ({ ...prev, description: e.target.value }))}
-                className="mt-1 text-sm leading-relaxed"
-                placeholder="Experience the spatial journey through the double-height central atrium..."
-              />
-            </div>
-
-            <div>
-              <label className="font-mono uppercase text-muted-foreground">Video Stream URL / Google Drive Reel</label>
-
-              <div className="mt-1 flex items-center gap-2">
-                <Input
-                  value={filmForm.streamUrl}
-                  onChange={(e) => handleStreamUrlInputChange(e.target.value)}
-                  className="font-mono text-xs h-9"
-                  placeholder="/videos/architectural-film-01.mp4 or paste Google Drive link"
-                />
                 <Button
-                  type="button"
                   size="sm"
                   variant="outline"
-                  onClick={() => setReelPickerOpen(true)}
-                  className="shrink-0 h-9 px-3 text-xs gap-1.5 border-accent/40 bg-accent/10 text-accent hover:bg-accent hover:text-white cursor-pointer font-medium transition-all"
-                  title="Select any video reel from your Google Drive archive"
+                  onClick={() => {
+                    setConsultationForm({ ...consultation });
+                    setConsultationModalOpen(true);
+                  }}
+                  className="gap-1 text-xs cursor-pointer"
                 >
-                  <Film className="size-3.5" />
-                  <span>Select from Drive</span>
+                  <Pencil className="size-3" />
+                  <span>Edit Contact Details</span>
                 </Button>
               </div>
 
-              {filmForm.driveFileId && (
-                <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-mono text-emerald-600 bg-emerald-500/10 px-2.5 py-1 rounded border border-emerald-500/20">
-                  <CheckCircle2 className="size-3.5 text-emerald-600 shrink-0" />
-                  <span className="truncate">Google Drive File Linked: {filmForm.driveFileId}</span>
+              <div className="bg-background rounded-lg p-5 border border-border grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">Main Heading</p>
+                  <p className="text-sm font-display font-medium text-foreground mt-1">{consultation.heading}</p>
                 </div>
-              )}
-
-              <p className="mt-1.5 text-[11px] text-muted-foreground">
-                Click <strong>Select from Drive</strong> to choose any reel from your studio vault, or paste any Google Drive video link / File ID.
-              </p>
+                <div>
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">Phone Contact</p>
+                  <p className="text-sm font-mono text-foreground mt-1 flex items-center gap-1.5">
+                    <Phone className="size-3 text-accent" />
+                    <span>{consultation.phone}</span>
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">Email Contact</p>
+                  <p className="text-sm font-mono text-foreground mt-1 flex items-center gap-1.5">
+                    <Mail className="size-3 text-accent" />
+                    <span>{consultation.email}</span>
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
+        ) : (
+          /* =========================================================================
+             VIEW MODE 2: LIVE CUSTOMER HOMEPAGE PREVIEW
+             ========================================================================= */
+          <div className="rounded-xl border border-border overflow-hidden bg-background shadow-xl">
+            <div className="bg-stone-900 text-white px-4 py-2.5 text-xs font-mono flex items-center justify-between">
+              <span className="flex items-center gap-2">
+                <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span>Simulated Customer View · http://localhost:8080/</span>
+              </span>
+              <span className="text-stone-400">Live Visual Render</span>
+            </div>
 
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setFilmEditorOpen(false)}
-              className="bg-card text-foreground border-border hover:border-accent hover:text-accent hover:bg-accent/10 transition-colors cursor-pointer"
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleSaveFilm}
-              className="bg-accent text-accent-foreground font-medium hover:bg-accent/90 cursor-pointer"
-            >
-              Save Reel Changes
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            {/* Simulated Hero Section */}
+            <div className="relative aspect-[16/9] min-h-[460px] bg-stone overflow-hidden flex flex-col justify-end p-8 text-center items-center">
+              <DriveImage
+                src={heroSlides[0]?.image}
+                alt="Preview Hero"
+                className="absolute inset-0 size-full object-cover brightness-[0.92]"
+                wrapperClassName="size-full"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
+              <div className="relative z-10 max-w-3xl space-y-3">
+                <span className="text-[10px] font-mono uppercase tracking-widest text-white/80 bg-black/60 px-3 py-1 rounded">
+                  {heroSlides[0]?.eyebrow}
+                </span>
+                <h1 className="font-display text-3xl sm:text-5xl text-white font-light">
+                  {heroSlides[0]?.titleLine1}{" "}
+                  <span className="italic text-amber-200">{heroSlides[0]?.titleHighlight}</span>
+                </h1>
+                <p className="text-xs sm:text-sm text-stone-300 font-light max-w-xl mx-auto">
+                  {heroSlides[0]?.subtitle}
+                </p>
+                <div className="pt-2">
+                  <span className="inline-block bg-white text-stone-900 px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider">
+                    {heroSlides[0]?.ctaText}
+                  </span>
+                </div>
+              </div>
+            </div>
 
-      {/* General Text Editor Dialog */}
-      <Dialog open={textEditorOpen} onOpenChange={setTextEditorOpen}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="font-display font-light text-xl">
-              {activeTextSlot?.label || "Edit Content"}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="py-4 space-y-3">
-            {activeTextSlot?.multiline ? (
-              <Textarea
-                rows={5}
-                value={activeTextSlot?.value || ""}
-                onChange={(e) =>
-                  setActiveTextSlot((prev) => (prev ? { ...prev, value: e.target.value } : null))
-                }
-                className="text-sm leading-relaxed"
-                placeholder="Enter text..."
-              />
-            ) : (
-              <Input
-                value={activeTextSlot?.value || ""}
-                onChange={(e) =>
-                  setActiveTextSlot((prev) => (prev ? { ...prev, value: e.target.value } : null))
-                }
-                className="font-display text-base"
-                placeholder="Enter text..."
-              />
+            {/* Simulated Offerings Section */}
+            <div className="p-8 bg-[#FBF9F6] dark:bg-card/40 border-t border-border">
+              <div className="text-center max-w-2xl mx-auto mb-6">
+                <p className="text-[10px] font-mono tracking-widest uppercase text-accent font-semibold">
+                  YOUR HOME, ENDLESS POSSIBILITIES
+                </p>
+                <h3 className="font-display text-2xl text-foreground font-light mt-1">
+                  Design your home or upgrade <span className="italic text-accent">one space</span> at a time
+                </h3>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                {offerings.map((item, idx) => (
+                  <div key={idx} className="bg-white dark:bg-card rounded-xl overflow-hidden border border-border shadow-xs">
+                    <div className="aspect-[4/3] bg-stone">
+                      <DriveImage src={item.image} alt={item.title} className="size-full object-cover" />
+                    </div>
+                    <div className="p-3">
+                      <p className="font-display text-sm font-medium text-foreground">{item.title}</p>
+                      <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-1">{item.subtitle}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Simulated Films Section */}
+            <div className="p-8 bg-background border-t border-border">
+              <ArchitecturalFilmsSection films={films} />
+            </div>
+
+            {/* Simulated Bento Ideas */}
+            <div className="p-8 bg-[#FBF9F6] dark:bg-card/40 border-t border-border">
+              <div className="text-center max-w-2xl mx-auto mb-6">
+                <p className="text-[10px] font-mono tracking-widest uppercase text-accent font-semibold">DESIGN IDEAS</p>
+                <h3 className="font-display text-2xl text-foreground font-light mt-1">
+                  Inspiration for home interior <span className="italic text-accent">designs</span>
+                </h3>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                {(Object.keys(designIdeas) as Array<keyof DesignIdeasConfig>).map((key) => (
+                  <div key={key} className="rounded-lg overflow-hidden border border-border bg-stone relative aspect-[16/10]">
+                    <DriveImage src={designIdeas[key].image} alt={designIdeas[key].title} className="size-full object-cover" />
+                    <span className="absolute bottom-2 left-2 bg-black/75 text-white text-[9px] font-mono uppercase px-2 py-0.5 rounded">
+                      {designIdeas[key].badge}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* =========================================================================
+            MODALS FOR EDITING INDIVIDUAL ITEMS
+            ========================================================================= */}
+
+        {/* 1. Hero Slide Editor Dialog */}
+        <Dialog open={editingHeroIdx !== null} onOpenChange={(open) => !open && setEditingHeroIdx(null)}>
+          <DialogContent className="max-w-lg bg-card border-border">
+            <DialogHeader>
+              <DialogTitle className="font-display text-lg">
+                Edit Hero Slide 0{editingHeroIdx !== null ? editingHeroIdx + 1 : 1}
+              </DialogTitle>
+              <DialogDescription className="text-xs">
+                Modify headlines, subtitles, and CTA link for this cinematic carousel slide.
+              </DialogDescription>
+            </DialogHeader>
+
+            {heroForm && (
+              <div className="space-y-3.5 py-2">
+                <div>
+                  <label className="text-xs font-mono text-muted-foreground uppercase">Eyebrow</label>
+                  <Input
+                    value={heroForm.eyebrow}
+                    onChange={(e) => setHeroForm({ ...heroForm, eyebrow: e.target.value })}
+                    className="mt-1 text-xs"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-mono text-muted-foreground uppercase">Title Line 1</label>
+                    <Input
+                      value={heroForm.titleLine1}
+                      onChange={(e) => setHeroForm({ ...heroForm, titleLine1: e.target.value })}
+                      className="mt-1 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-mono text-muted-foreground uppercase">Title Highlight (Italic)</label>
+                    <Input
+                      value={heroForm.titleHighlight}
+                      onChange={(e) => setHeroForm({ ...heroForm, titleHighlight: e.target.value })}
+                      className="mt-1 text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-mono text-muted-foreground uppercase">Subtitle Description</label>
+                  <Textarea
+                    value={heroForm.subtitle}
+                    onChange={(e) => setHeroForm({ ...heroForm, subtitle: e.target.value })}
+                    rows={2}
+                    className="mt-1 text-xs leading-relaxed"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-mono text-muted-foreground uppercase">Photo URL</label>
+                  <div className="flex gap-2 mt-1">
+                    <Input
+                      value={heroForm.image}
+                      onChange={(e) => setHeroForm({ ...heroForm, image: e.target.value })}
+                      className="text-xs"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        if (editingHeroIdx !== null) {
+                          setMediaTarget({ type: "hero", index: editingHeroIdx });
+                          setMediaPickerOpen(true);
+                        }
+                      }}
+                      className="gap-1 text-xs shrink-0 cursor-pointer"
+                    >
+                      <ImageIcon className="size-3 text-accent" />
+                      <span>Drive</span>
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-mono text-muted-foreground uppercase">CTA Text</label>
+                    <Input
+                      value={heroForm.ctaText}
+                      onChange={(e) => setHeroForm({ ...heroForm, ctaText: e.target.value })}
+                      className="mt-1 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-mono text-muted-foreground uppercase">CTA Link</label>
+                    <Input
+                      value={heroForm.ctaLink}
+                      onChange={(e) => setHeroForm({ ...heroForm, ctaLink: e.target.value })}
+                      className="mt-1 text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
             )}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setTextEditorOpen(false)} className="cursor-pointer">
-              Cancel
-            </Button>
-            <Button onClick={handleSaveText} className="bg-accent text-accent-foreground font-medium cursor-pointer">
-              Save to Draft
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
-      {/* Process Step Dialog */}
-      <Dialog open={processDialogOpen} onOpenChange={setProcessDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="font-display font-light text-xl">
-              Edit Process Stage {processForm.number}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="py-4 space-y-4">
-            <div>
-              <label className="text-xs font-mono uppercase text-muted-foreground">Stage Title</label>
-              <Input
-                value={processForm.title}
-                onChange={(e) => setProcessForm((prev) => ({ ...prev, title: e.target.value }))}
-                className="mt-1 font-display"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-mono uppercase text-muted-foreground">Timeline / Phase</label>
-              <Input
-                value={processForm.timeline}
-                onChange={(e) => setProcessForm((prev) => ({ ...prev, timeline: e.target.value }))}
-                className="mt-1"
-                placeholder="e.g. Weeks 1–2"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-mono uppercase text-muted-foreground">Stage Description</label>
-              <Textarea
-                rows={4}
-                value={processForm.description}
-                onChange={(e) => setProcessForm((prev) => ({ ...prev, description: e.target.value }))}
-                className="mt-1 text-sm leading-relaxed"
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setProcessDialogOpen(false)} className="cursor-pointer">
-              Cancel
-            </Button>
-            <Button onClick={handleSaveProcessStep} className="bg-accent text-accent-foreground font-medium cursor-pointer">
-              Update Step
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setEditingHeroIdx(null)} className="cursor-pointer text-xs">
+                Cancel
+              </Button>
+              <Button
+                onClick={() => {
+                  if (editingHeroIdx !== null && heroForm) {
+                    const copy = [...heroSlides];
+                    copy[editingHeroIdx] = heroForm;
+                    setHeroSlides(copy);
+                    setHasUnsavedChanges(true);
+                    setEditingHeroIdx(null);
+                    toast.success("Hero slide updated in draft.");
+                  }
+                }}
+                className="cursor-pointer text-xs font-semibold"
+              >
+                Save Slide
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
-      {/* Testimonial Dialog */}
-      <Dialog open={testimonialDialogOpen} onOpenChange={setTestimonialDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="font-display font-light text-xl">
-              Edit Client Perspective
-            </DialogTitle>
-          </DialogHeader>
-          <div className="py-4 space-y-4">
-            <div>
-              <label className="text-xs font-mono uppercase text-muted-foreground">Quote Text</label>
-              <Textarea
-                rows={4}
-                value={testimonialForm.quote}
-                onChange={(e) => setTestimonialForm((prev) => ({ ...prev, quote: e.target.value }))}
-                className="mt-1 text-sm leading-relaxed"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-mono uppercase text-muted-foreground">Client Name</label>
-              <Input
-                value={testimonialForm.author}
-                onChange={(e) => setTestimonialForm((prev) => ({ ...prev, author: e.target.value }))}
-                className="mt-1"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="text-xs font-mono uppercase text-muted-foreground">Project</label>
-                <Input
-                  value={testimonialForm.project}
-                  onChange={(e) => setTestimonialForm((prev) => ({ ...prev, project: e.target.value }))}
-                  className="mt-1"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-mono uppercase text-muted-foreground">Location</label>
-                <Input
-                  value={testimonialForm.location}
-                  onChange={(e) => setTestimonialForm((prev) => ({ ...prev, location: e.target.value }))}
-                  className="mt-1"
-                />
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setTestimonialDialogOpen(false)} className="cursor-pointer">
-              Cancel
-            </Button>
-            <Button onClick={handleSaveTestimonial} className="bg-accent text-accent-foreground font-medium cursor-pointer">
-              Update Perspective
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        {/* 2. Offering Card Editor Dialog */}
+        <Dialog open={editingOfferingIdx !== null} onOpenChange={(open) => !open && setEditingOfferingIdx(null)}>
+          <DialogContent className="max-w-md bg-card border-border">
+            <DialogHeader>
+              <DialogTitle className="font-display text-lg">Edit Offering Card</DialogTitle>
+              <DialogDescription className="text-xs">
+                Update card title, subtitle, tag, and destination link.
+              </DialogDescription>
+            </DialogHeader>
 
-      {/* Material Dialog */}
-      <Dialog open={materialDialogOpen} onOpenChange={setMaterialDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="font-display font-light text-xl">
-              Edit Tactile Material
-            </DialogTitle>
-          </DialogHeader>
-          <div className="py-4 space-y-4">
-            <div>
-              <label className="text-xs font-mono uppercase text-muted-foreground">Material Name</label>
-              <Input
-                value={materialForm.name}
-                onChange={(e) => setMaterialForm((prev) => ({ ...prev, name: e.target.value }))}
-                className="mt-1 font-display"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
+            {offeringForm && (
+              <div className="space-y-3 py-2">
+                <div>
+                  <label className="text-xs font-mono text-muted-foreground uppercase">Card Title</label>
+                  <Input
+                    value={offeringForm.title}
+                    onChange={(e) => setOfferingForm({ ...offeringForm, title: e.target.value })}
+                    className="mt-1 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-mono text-muted-foreground uppercase">Subtitle</label>
+                  <Input
+                    value={offeringForm.subtitle}
+                    onChange={(e) => setOfferingForm({ ...offeringForm, subtitle: e.target.value })}
+                    className="mt-1 text-xs"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-mono text-muted-foreground uppercase">Tag Badge</label>
+                    <Input
+                      value={offeringForm.tag}
+                      onChange={(e) => setOfferingForm({ ...offeringForm, tag: e.target.value })}
+                      className="mt-1 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-mono text-muted-foreground uppercase">Link</label>
+                    <Input
+                      value={offeringForm.link}
+                      onChange={(e) => setOfferingForm({ ...offeringForm, link: e.target.value })}
+                      className="mt-1 text-xs"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-xs font-mono text-muted-foreground uppercase">Image URL</label>
+                  <div className="flex gap-2 mt-1">
+                    <Input
+                      value={offeringForm.image}
+                      onChange={(e) => setOfferingForm({ ...offeringForm, image: e.target.value })}
+                      className="text-xs"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        if (editingOfferingIdx !== null) {
+                          setMediaTarget({ type: "offering", index: editingOfferingIdx });
+                          setMediaPickerOpen(true);
+                        }
+                      }}
+                      className="gap-1 text-xs shrink-0 cursor-pointer"
+                    >
+                      <ImageIcon className="size-3 text-accent" />
+                      <span>Drive</span>
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setEditingOfferingIdx(null)} className="cursor-pointer text-xs">
+                Cancel
+              </Button>
+              <Button
+                onClick={() => {
+                  if (editingOfferingIdx !== null && offeringForm) {
+                    const copy = [...offerings];
+                    copy[editingOfferingIdx] = offeringForm;
+                    setOfferings(copy);
+                    setHasUnsavedChanges(true);
+                    setEditingOfferingIdx(null);
+                    toast.success("Offering card updated in draft.");
+                  }
+                }}
+                className="cursor-pointer text-xs font-semibold"
+              >
+                Save Changes
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* 3. Room Bento Editor Dialog */}
+        <Dialog open={editingRoomKey !== null} onOpenChange={(open) => !open && setEditingRoomKey(null)}>
+          <DialogContent className="max-w-md bg-card border-border">
+            <DialogHeader>
+              <DialogTitle className="font-display text-lg">Edit Room Bento Card</DialogTitle>
+              <DialogDescription className="text-xs">
+                Update room title, uppercase badge, caption, and showcase image.
+              </DialogDescription>
+            </DialogHeader>
+
+            {roomForm && (
+              <div className="space-y-3 py-2">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-mono text-muted-foreground uppercase">Title</label>
+                    <Input
+                      value={roomForm.title}
+                      onChange={(e) => setRoomForm({ ...roomForm, title: e.target.value })}
+                      className="mt-1 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-mono text-muted-foreground uppercase">Badge Tag</label>
+                    <Input
+                      value={roomForm.badge}
+                      onChange={(e) => setRoomForm({ ...roomForm, badge: e.target.value })}
+                      className="mt-1 text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-mono text-muted-foreground uppercase">Caption</label>
+                  <Textarea
+                    value={roomForm.caption}
+                    onChange={(e) => setRoomForm({ ...roomForm, caption: e.target.value })}
+                    rows={2}
+                    className="mt-1 text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-mono text-muted-foreground uppercase">Image URL</label>
+                  <div className="flex gap-2 mt-1">
+                    <Input
+                      value={roomForm.image}
+                      onChange={(e) => setRoomForm({ ...roomForm, image: e.target.value })}
+                      className="text-xs"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        if (editingRoomKey) {
+                          setMediaTarget({ type: "designIdea", roomKey: editingRoomKey });
+                          setMediaPickerOpen(true);
+                        }
+                      }}
+                      className="gap-1 text-xs shrink-0 cursor-pointer"
+                    >
+                      <ImageIcon className="size-3 text-accent" />
+                      <span>Drive</span>
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setEditingRoomKey(null)} className="cursor-pointer text-xs">
+                Cancel
+              </Button>
+              <Button
+                onClick={() => {
+                  if (editingRoomKey && roomForm) {
+                    const copy = { ...designIdeas };
+                    copy[editingRoomKey] = roomForm;
+                    setDesignIdeas(copy);
+                    setHasUnsavedChanges(true);
+                    setEditingRoomKey(null);
+                    toast.success("Design Idea space updated in draft.");
+                  }
+                }}
+                className="cursor-pointer text-xs font-semibold"
+              >
+                Save Space
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* 4. Delivered Home Editor Dialog */}
+        <Dialog open={editingDeliveredIdx !== null} onOpenChange={(open) => !open && setEditingDeliveredIdx(null)}>
+          <DialogContent className="max-w-md bg-card border-border">
+            <DialogHeader>
+              <DialogTitle className="font-display text-lg">Edit Delivered Home</DialogTitle>
+              <DialogDescription className="text-xs">
+                Update project title, city location, square footage, and showcase photo.
+              </DialogDescription>
+            </DialogHeader>
+
+            {deliveredForm && (
+              <div className="space-y-3 py-2">
+                <div>
+                  <label className="text-xs font-mono text-muted-foreground uppercase">Home Title</label>
+                  <Input
+                    value={deliveredForm.title}
+                    onChange={(e) => setDeliveredForm({ ...deliveredForm, title: e.target.value })}
+                    className="mt-1 text-xs"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-mono text-muted-foreground uppercase">Location / City</label>
+                    <Input
+                      value={deliveredForm.location}
+                      onChange={(e) => setDeliveredForm({ ...deliveredForm, location: e.target.value })}
+                      className="mt-1 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-mono text-muted-foreground uppercase">Area (sq ft)</label>
+                    <Input
+                      value={deliveredForm.area}
+                      onChange={(e) => setDeliveredForm({ ...deliveredForm, area: e.target.value })}
+                      className="mt-1 text-xs"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-xs font-mono text-muted-foreground uppercase">Image URL</label>
+                  <div className="flex gap-2 mt-1">
+                    <Input
+                      value={deliveredForm.image}
+                      onChange={(e) => setDeliveredForm({ ...deliveredForm, image: e.target.value })}
+                      className="text-xs"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        if (editingDeliveredIdx !== null) {
+                          setMediaTarget({ type: "delivered", index: editingDeliveredIdx });
+                          setMediaPickerOpen(true);
+                        }
+                      }}
+                      className="gap-1 text-xs shrink-0 cursor-pointer"
+                    >
+                      <ImageIcon className="size-3 text-accent" />
+                      <span>Drive</span>
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setEditingDeliveredIdx(null)} className="cursor-pointer text-xs">
+                Cancel
+              </Button>
+              <Button
+                onClick={() => {
+                  if (editingDeliveredIdx !== null && deliveredForm) {
+                    const copy = [...deliveredHomes];
+                    copy[editingDeliveredIdx] = deliveredForm;
+                    setDeliveredHomes(copy);
+                    setHasUnsavedChanges(true);
+                    setEditingDeliveredIdx(null);
+                    toast.success("Delivered home updated in draft.");
+                  }
+                }}
+                className="cursor-pointer text-xs font-semibold"
+              >
+                Save Home
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* 5. Guarantee Text Editor Dialog */}
+        <Dialog open={editingGuaranteeIdx !== null} onOpenChange={(open) => !open && setEditingGuaranteeIdx(null)}>
+          <DialogContent className="max-w-md bg-card border-border">
+            <DialogHeader>
+              <DialogTitle className="font-display text-lg">Edit Studio Guarantee</DialogTitle>
+              <DialogDescription className="text-xs">
+                Update commitment title and warranty assurance description.
+              </DialogDescription>
+            </DialogHeader>
+
+            {guaranteeForm && (
+              <div className="space-y-3 py-2">
+                <div>
+                  <label className="text-xs font-mono text-muted-foreground uppercase">Title</label>
+                  <Input
+                    value={guaranteeForm.title}
+                    onChange={(e) => setGuaranteeForm({ ...guaranteeForm, title: e.target.value })}
+                    className="mt-1 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-mono text-muted-foreground uppercase">Description</label>
+                  <Textarea
+                    value={guaranteeForm.description}
+                    onChange={(e) => setGuaranteeForm({ ...guaranteeForm, description: e.target.value })}
+                    rows={3}
+                    className="mt-1 text-xs leading-relaxed"
+                  />
+                </div>
+              </div>
+            )}
+
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setEditingGuaranteeIdx(null)} className="cursor-pointer text-xs">
+                Cancel
+              </Button>
+              <Button
+                onClick={() => {
+                  if (editingGuaranteeIdx !== null && guaranteeForm) {
+                    const copy = [...guarantees];
+                    copy[editingGuaranteeIdx] = guaranteeForm;
+                    setGuarantees(copy);
+                    setHasUnsavedChanges(true);
+                    setEditingGuaranteeIdx(null);
+                    toast.success("Guarantee updated in draft.");
+                  }
+                }}
+                className="cursor-pointer text-xs font-semibold"
+              >
+                Save
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* 6. Process Step Editor Dialog */}
+        <Dialog open={editingProcessIdx !== null} onOpenChange={(open) => !open && setEditingProcessIdx(null)}>
+          <DialogContent className="max-w-md bg-card border-border">
+            <DialogHeader>
+              <DialogTitle className="font-display text-lg">Edit Journey Step</DialogTitle>
+              <DialogDescription className="text-xs">
+                Update step number, title, and descriptive walkthrough text.
+              </DialogDescription>
+            </DialogHeader>
+
+            {processForm && (
+              <div className="space-y-3 py-2">
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="text-xs font-mono text-muted-foreground uppercase">Step No.</label>
+                    <Input
+                      value={processForm.step}
+                      onChange={(e) => setProcessForm({ ...processForm, step: e.target.value })}
+                      className="mt-1 text-xs"
+                    />
+                  </div>
+                  <div className="col-span-2">
+                    <label className="text-xs font-mono text-muted-foreground uppercase">Step Title</label>
+                    <Input
+                      value={processForm.title}
+                      onChange={(e) => setProcessForm({ ...processForm, title: e.target.value })}
+                      className="mt-1 text-xs"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-xs font-mono text-muted-foreground uppercase">Description</label>
+                  <Textarea
+                    value={processForm.desc}
+                    onChange={(e) => setProcessForm({ ...processForm, desc: e.target.value })}
+                    rows={3}
+                    className="mt-1 text-xs leading-relaxed"
+                  />
+                </div>
+              </div>
+            )}
+
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setEditingProcessIdx(null)} className="cursor-pointer text-xs">
+                Cancel
+              </Button>
+              <Button
+                onClick={() => {
+                  if (editingProcessIdx !== null && processForm) {
+                    const copy = [...processSteps];
+                    copy[editingProcessIdx] = processForm;
+                    setProcessSteps(copy);
+                    setHasUnsavedChanges(true);
+                    setEditingProcessIdx(null);
+                    toast.success("Process step updated in draft.");
+                  }
+                }}
+                className="cursor-pointer text-xs font-semibold"
+              >
+                Save Step
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* 7. Article Editor Dialog */}
+        <Dialog open={editingArticleIdx !== null} onOpenChange={(open) => !open && setEditingArticleIdx(null)}>
+          <DialogContent className="max-w-md bg-card border-border">
+            <DialogHeader>
+              <DialogTitle className="font-display text-lg">Edit Journal Article</DialogTitle>
+              <DialogDescription className="text-xs">
+                Update article headline, publish date, and read time.
+              </DialogDescription>
+            </DialogHeader>
+
+            {articleForm && (
+              <div className="space-y-3 py-2">
+                <div>
+                  <label className="text-xs font-mono text-muted-foreground uppercase">Article Title</label>
+                  <Input
+                    value={articleForm.title}
+                    onChange={(e) => setArticleForm({ ...articleForm, title: e.target.value })}
+                    className="mt-1 text-xs"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-mono text-muted-foreground uppercase">Date Label</label>
+                    <Input
+                      value={articleForm.date}
+                      onChange={(e) => setArticleForm({ ...articleForm, date: e.target.value })}
+                      className="mt-1 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-mono text-muted-foreground uppercase">Read Time</label>
+                    <Input
+                      value={articleForm.readTime}
+                      onChange={(e) => setArticleForm({ ...articleForm, readTime: e.target.value })}
+                      className="mt-1 text-xs"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-xs font-mono text-muted-foreground uppercase">Cover Image</label>
+                  <div className="flex gap-2 mt-1">
+                    <Input
+                      value={articleForm.image}
+                      onChange={(e) => setArticleForm({ ...articleForm, image: e.target.value })}
+                      className="text-xs"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        if (editingArticleIdx !== null) {
+                          setMediaTarget({ type: "article", index: editingArticleIdx });
+                          setMediaPickerOpen(true);
+                        }
+                      }}
+                      className="gap-1 text-xs shrink-0 cursor-pointer"
+                    >
+                      <ImageIcon className="size-3 text-accent" />
+                      <span>Drive</span>
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setEditingArticleIdx(null)} className="cursor-pointer text-xs">
+                Cancel
+              </Button>
+              <Button
+                onClick={() => {
+                  if (editingArticleIdx !== null && articleForm) {
+                    const copy = [...articles];
+                    copy[editingArticleIdx] = articleForm;
+                    setArticles(copy);
+                    setHasUnsavedChanges(true);
+                    setEditingArticleIdx(null);
+                    toast.success("Article updated in draft.");
+                  }
+                }}
+                className="cursor-pointer text-xs font-semibold"
+              >
+                Save
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* 8. Consultation Banner Editor Dialog */}
+        <Dialog open={consultationModalOpen} onOpenChange={setConsultationModalOpen}>
+          <DialogContent className="max-w-md bg-card border-border">
+            <DialogHeader>
+              <DialogTitle className="font-display text-lg">Edit Consultation Banner</DialogTitle>
+              <DialogDescription className="text-xs">
+                Update main call-to-action headline, studio phone, email, and button text.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-3 py-2">
               <div>
-                <label className="text-xs font-mono uppercase text-muted-foreground">Category</label>
+                <label className="text-xs font-mono text-muted-foreground uppercase">Main Heading</label>
                 <Input
-                  value={materialForm.category}
-                  onChange={(e) => setMaterialForm((prev) => ({ ...prev, category: e.target.value }))}
-                  className="mt-1"
+                  value={consultationForm.heading}
+                  onChange={(e) => setConsultationForm({ ...consultationForm, heading: e.target.value })}
+                  className="mt-1 text-xs"
                 />
               </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-mono text-muted-foreground uppercase">Phone</label>
+                  <Input
+                    value={consultationForm.phone}
+                    onChange={(e) => setConsultationForm({ ...consultationForm, phone: e.target.value })}
+                    className="mt-1 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-mono text-muted-foreground uppercase">Email</label>
+                  <Input
+                    value={consultationForm.email}
+                    onChange={(e) => setConsultationForm({ ...consultationForm, email: e.target.value })}
+                    className="mt-1 text-xs"
+                  />
+                </div>
+              </div>
               <div>
-                <label className="text-xs font-mono uppercase text-muted-foreground">Provenance / Origin</label>
+                <label className="text-xs font-mono text-muted-foreground uppercase">Button Text</label>
                 <Input
-                  value={materialForm.provenance}
-                  onChange={(e) => setMaterialForm((prev) => ({ ...prev, provenance: e.target.value }))}
-                  className="mt-1"
+                  value={consultationForm.ctaText}
+                  onChange={(e) => setConsultationForm({ ...consultationForm, ctaText: e.target.value })}
+                  className="mt-1 text-xs"
                 />
               </div>
             </div>
-            <div>
-              <label className="text-xs font-mono uppercase text-muted-foreground">Description</label>
-              <Textarea
-                rows={3}
-                value={materialForm.description}
-                onChange={(e) => setMaterialForm((prev) => ({ ...prev, description: e.target.value }))}
-                className="mt-1 text-sm leading-relaxed"
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setMaterialDialogOpen(false)} className="cursor-pointer">
-              Cancel
-            </Button>
-            <Button onClick={handleSaveMaterial} className="bg-accent text-accent-foreground font-medium cursor-pointer">
-              Update Material
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setConsultationModalOpen(false)} className="cursor-pointer text-xs">
+                Cancel
+              </Button>
+              <Button
+                onClick={() => {
+                  setConsultation(consultationForm);
+                  setHasUnsavedChanges(true);
+                  setConsultationModalOpen(false);
+                  toast.success("Consultation banner details updated in draft.");
+                }}
+                className="cursor-pointer text-xs font-semibold"
+              >
+                Save Details
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Global Google Drive Media Picker */}
+        <MediaPickerModal
+          open={mediaPickerOpen}
+          onOpenChange={setMediaPickerOpen}
+          onSelectMedia={(url) => handlePhotoSelect(url)}
+        />
+
+        {/* Google Drive Reel Picker for Architectural Films */}
+        <DriveReelPickerModal
+          open={reelPickerOpen}
+          onOpenChange={setReelPickerOpen}
+          onSelectReel={(reelData: SelectedReelData) => {
+            if (editingFilmIdx !== null) {
+              const copy = [...films];
+              if (copy[editingFilmIdx]) {
+                copy[editingFilmIdx] = {
+                  ...copy[editingFilmIdx],
+                  title: reelData.title || copy[editingFilmIdx].title,
+                  streamUrl: reelData.streamUrl || copy[editingFilmIdx].streamUrl,
+                  driveFileId: reelData.driveFileId || "",
+                  posterUrl: reelData.posterUrl || "",
+                };
+                setFilms(copy);
+                setHasUnsavedChanges(true);
+                toast.success("Architectural film reel assigned from Google Drive!");
+              }
+            }
+            setReelPickerOpen(false);
+            setEditingFilmIdx(null);
+          }}
+        />
+      </div>
     </AppShell>
   );
 }

@@ -170,6 +170,26 @@ export async function getOrFetchCachedImage(
 }
 
 /**
+ * Pre-populates the in-memory LRU cache right after a photo upload so
+ * immediate proxy requests (/api/media/drive-image/:id) serve in 0ms without re-downloading.
+ */
+export function primeImageCache(fileId: string, buffer: Buffer, contentType: string): void {
+  const cleanId = (fileId || "").trim().replace(/^drive_media_/, "");
+  if (!cleanId || !buffer || buffer.length === 0 || buffer.length > 15 * 1024 * 1024) {
+    return;
+  }
+  const cacheKey = getCacheKey(cleanId, "orig");
+  memoryCache.set(cacheKey, {
+    buffer,
+    contentType: contentType || "image/jpeg",
+    etag: `W/"drive-${cacheKey}-${buffer.length}"`,
+    lastModified: new Date(),
+    size: buffer.length,
+  });
+  pruneMemoryCache();
+}
+
+/**
  * Invalidate in-memory cache for a specific file or all files
  */
 export function invalidateImageCache(fileId?: string) {

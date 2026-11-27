@@ -14,6 +14,17 @@ declare global {
   }
 }
 
+const AUTH_USER_CACHE_TTL_MS = 15_000;
+const authUserCache = new Map<string, { user: UserDoc & { id: string }; expiresAt: number }>();
+
+export function invalidateAuthUserCache(userId?: string) {
+  if (!userId) {
+    authUserCache.clear();
+    return;
+  }
+  authUserCache.delete(String(userId));
+}
+
 export async function authenticate(req: Request, res: Response, next: NextFunction) {
   try {
     let token = req.cookies?.[env.COOKIE_NAME];
@@ -36,6 +47,13 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
 
     req.tokenPayload = payload;
 
+    const cacheKey = String(payload.userId);
+    const cached = authUserCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      req.user = cached.user;
+      return next();
+    }
+
     try {
       const usersCol = await getCollection<UserDoc>("users");
       let query: any = { email: payload.email.toLowerCase() };
@@ -46,13 +64,19 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
       const userDoc = await usersCol.findOne(query);
       if (userDoc) {
         if (userDoc.isActive === false) {
+          authUserCache.delete(cacheKey);
           // Account is inactive
           return next();
         }
-        req.user = {
+        const resolvedUser = {
           ...userDoc,
           id: String(userDoc._id),
         };
+        authUserCache.set(cacheKey, {
+          user: resolvedUser,
+          expiresAt: Date.now() + AUTH_USER_CACHE_TTL_MS,
+        });
+        req.user = resolvedUser;
         return next();
       }
 

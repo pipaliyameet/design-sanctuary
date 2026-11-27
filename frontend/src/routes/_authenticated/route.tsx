@@ -19,6 +19,13 @@ export const Route = createFileRoute("/_authenticated")({
     }
 
     if (session && session.email) {
+      // Guard: Non-staff clients cannot access studio administration panels
+      if (location.pathname.startsWith("/studio") && !session.isStaff) {
+        throw redirect({
+          to: "/profile",
+        });
+      }
+
       const userId = session.userId || (session as any).id || "usr_owner_principal";
       return {
         session,

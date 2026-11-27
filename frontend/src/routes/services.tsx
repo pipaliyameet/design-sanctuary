@@ -6,6 +6,7 @@ import { BusinessCard3D } from "@/components/site/BusinessCard3D";
 import { GOOGLE_DRIVE_PHOTOS } from "@/lib/google-drive-photos";
 import { DriveImage } from "@/components/site/DriveImage";
 import { listServices, type ServiceItem } from "@/lib/public.functions";
+import { publicService } from "@/services/public.service";
 import { useCmsLiveSync } from "@/lib/cms-live-sync";
 
 export const Route = createFileRoute("/services")({
@@ -110,6 +111,15 @@ function ServicesPage() {
     refetchOnWindowFocus: true,
   });
 
+  const { data: settingsData } = useQuery({
+    queryKey: ["site-settings"],
+    queryFn: () => publicService.getSiteSettings(),
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+  });
+
+  const settings = (settingsData as any)?.data || settingsData || {};
   const services = serverServices && serverServices.length > 0 ? serverServices : DEFAULT_SERVICES;
 
   return (
@@ -134,52 +144,41 @@ function ServicesPage() {
               <div className="flex items-center gap-2">
                 <span className="size-2 rounded-full bg-orange-600 dark:bg-orange-500 animate-pulse" />
                 <p className="text-xs uppercase tracking-[0.2em] font-semibold text-orange-700 dark:text-orange-400">
-                  STUDIO DISCIPLINES & TURNKEY EXECUTION
+                  {settings.servicesEyebrow || "STUDIO DISCIPLINES & TURNKEY EXECUTION"}
                 </p>
               </div>
 
               {/* Editorial Heading */}
               <h1 className="font-display text-3xl sm:text-5xl lg:text-5xl xl:text-6xl font-normal text-foreground tracking-tight leading-[1.08]">
-                Design that is drawn, costed, and built with integrity.
+                {settings.servicesHeading || "Design that is drawn, costed, and built with integrity."}
               </h1>
 
               {/* Studio Approach Description */}
               <p className="text-base sm:text-lg leading-relaxed text-foreground/85 font-normal max-w-2xl">
-                We provide end-to-end interior architecture and turnkey execution. Every commission is
-                engineered to eliminate contractor ambiguity through locked drawings, honest specifications,
-                and transparent milestone delivery.
+                {settings.servicesSubtitle ||
+                  "We provide end-to-end interior architecture and turnkey execution. Every commission is engineered to eliminate contractor ambiguity through locked drawings, honest specifications, and transparent milestone delivery."}
               </p>
 
               {/* Core Pillars / Fast Navigation */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 max-w-xl text-xs sm:text-sm text-foreground/85">
-                <a
-                  href="#architecture-interior-design"
-                  className="flex items-center gap-2.5 p-2 rounded-md hover:bg-secondary/60 transition-colors group cursor-pointer"
-                >
-                  <span className="size-1.5 rounded-full bg-orange-500 group-hover:scale-125 transition-transform shrink-0" />
-                  <span className="font-medium group-hover:text-foreground">01. Architecture & Interiors</span>
-                </a>
-                <a
-                  href="#landscape-design"
-                  className="flex items-center gap-2.5 p-2 rounded-md hover:bg-secondary/60 transition-colors group cursor-pointer"
-                >
-                  <span className="size-1.5 rounded-full bg-orange-500 group-hover:scale-125 transition-transform shrink-0" />
-                  <span className="font-medium group-hover:text-foreground">02. Landscape Planning</span>
-                </a>
-                <a
-                  href="#project-consultancy"
-                  className="flex items-center gap-2.5 p-2 rounded-md hover:bg-secondary/60 transition-colors group cursor-pointer"
-                >
-                  <span className="size-1.5 rounded-full bg-orange-500 group-hover:scale-125 transition-transform shrink-0" />
-                  <span className="font-medium group-hover:text-foreground">03. Project Consultancy</span>
-                </a>
-                <a
-                  href="#turnkey-projects"
-                  className="flex items-center gap-2.5 p-2 rounded-md hover:bg-secondary/60 transition-colors group cursor-pointer"
-                >
-                  <span className="size-1.5 rounded-full bg-orange-500 group-hover:scale-125 transition-transform shrink-0" />
-                  <span className="font-medium group-hover:text-foreground">04. Turnkey Execution</span>
-                </a>
+                {services.slice(0, 4).map((s, idx) => {
+                  const anchor =
+                    s.link?.replace(/^#|^\/services#/, "") ||
+                    s.title?.toLowerCase().replace(/[^a-z0-9]+/g, "-") ||
+                    `service-${idx}`;
+                  return (
+                    <a
+                      key={s._id || idx}
+                      href={`#${anchor}`}
+                      className="flex items-center gap-2.5 p-2 rounded-md hover:bg-secondary/60 transition-colors group cursor-pointer"
+                    >
+                      <span className="size-1.5 rounded-full bg-orange-500 group-hover:scale-125 transition-transform shrink-0" />
+                      <span className="font-medium group-hover:text-foreground">
+                        {s.number || `0${idx + 1}`}. {s.title}
+                      </span>
+                    </a>
+                  );
+                })}
               </div>
 
               {/* Action CTAs */}
@@ -187,7 +186,7 @@ function ServicesPage() {
                 <Link
                   to="/contact"
                   hash="consultation"
-                  className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-md bg-foreground text-background text-xs uppercase tracking-[0.14em] font-semibold hover:bg-orange-600 hover:text-white transition-all shadow-sm cursor-pointer active:scale-95"
+                  className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-md bg-foreground text-background text-xs uppercase tracking-[0.14em] font-semibold hover:bg-accent hover:text-accent-foreground transition-all shadow-sm cursor-pointer active:scale-95"
                 >
                   Inquire For Project <ArrowRight className="size-3.5" />
                 </Link>
@@ -206,10 +205,16 @@ function ServicesPage() {
       <div id="services-catalog" className="mx-auto max-w-[1720px] px-5 sm:px-8 lg:px-12 xl:px-16 py-12 space-y-14">
         {services.map((service, idx) => {
           const isEven = idx % 2 === 0;
+          const anchor =
+            service.link?.replace(/^#|^\/services#/, "") ||
+            service.title?.toLowerCase().replace(/[^a-z0-9]+/g, "-") ||
+            service._id ||
+            `service-${idx}`;
+
           return (
             <div
               key={service._id || service.number || idx}
-              id={service._id || `service-${idx}`}
+              id={anchor}
               className="border-b border-border/70 pb-10 scroll-mt-24"
             >
               <div className="grid gap-10 lg:grid-cols-12 items-center">
@@ -271,7 +276,7 @@ function ServicesPage() {
                       <ArrowRight className="size-3" />
                     </Link>
                     <Link
-                      to="/portfolio"
+                      to="/gallery"
                       className="inline-flex items-center gap-1.5 text-xs sm:text-sm uppercase tracking-[0.08em] text-foreground hover:text-accent font-semibold transition-colors cursor-pointer"
                     >
                       <span>View Related Works</span>
@@ -288,14 +293,13 @@ function ServicesPage() {
       {/* Philosophy Callout */}
       <section className="border-t border-border bg-card/40 py-14 sm:py-20">
         <div className="mx-auto max-w-[1720px] px-5 sm:px-8 lg:px-12 xl:px-16 text-center max-w-3xl">
-          <p className="eyebrow">Engagement Commitment</p>
+          <p className="eyebrow">{settings.commitmentEyebrow || "Engagement Commitment"}</p>
           <h2 className="mt-4 font-display text-3xl sm:text-5xl font-normal text-foreground">
-            No Hidden Fees. No Ambiguity.
+            {settings.commitmentHeading || "No Hidden Fees. No Ambiguity."}
           </h2>
           <p className="mt-6 text-base leading-relaxed text-foreground/85 font-normal">
-            We work on transparent milestone fee structures tied to verifiable project stages.
-            Before on-site construction begins, every drawing, hardware specification, and bill of
-            quantities is locked and agreed upon.
+            {settings.commitmentText ||
+              "We work on transparent milestone fee structures tied to verifiable project stages. Before on-site construction begins, every drawing, hardware specification, and bill of quantities is locked and agreed upon."}
           </p>
           <div className="mt-8 flex justify-center gap-4">
             <Link

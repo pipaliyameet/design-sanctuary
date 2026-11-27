@@ -101,7 +101,12 @@ export function ArchitecturalFilmsSection({
         <div className="mt-6 sm:mt-8 mx-auto max-w-5xl lg:max-w-6xl w-full flex flex-col md:flex-row items-center justify-center gap-6 lg:gap-10 xl:gap-14">
           {/* Left: Vertical Rectangular Cinema Frame (Clean cinematic loop, zero controls, default mute) */}
           <div className="w-full md:w-auto shrink-0 flex justify-center">
-            <div className="relative w-full max-w-[280px] sm:w-[310px] md:w-[320px] lg:w-[350px] xl:w-[370px] aspect-[9/16] rounded-2xl overflow-hidden bg-black border-2 border-border/80 shadow-2xl ring-1 ring-black/5 select-none">
+            <div
+              data-protected-media="true"
+              onContextMenu={(e) => e.preventDefault()}
+              onDragStart={(e) => e.preventDefault()}
+              className="relative w-full max-w-[280px] sm:w-[310px] md:w-[320px] lg:w-[350px] xl:w-[370px] aspect-[9/16] rounded-2xl overflow-hidden bg-black border-2 border-border/80 shadow-2xl ring-1 ring-black/5 select-none"
+            >
               {/* Autoplaying HTML5 Video Stream - Permanent Mute, Zero Controls Bar */}
               {!hasStreamError ? (
                 <video

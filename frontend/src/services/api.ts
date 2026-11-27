@@ -148,6 +148,88 @@ class ApiClient {
       body: formData,
     });
   }
+
+  public uploadWithProgress<T = any>(
+    endpoint: string,
+    formData: FormData,
+    options?: {
+      onProgress?: (loaded: number, total: number) => void;
+      signal?: AbortSignal;
+    },
+  ): Promise<T> {
+    const url = `${this.baseUrl}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
+    const token = this.getToken();
+
+    return new Promise<T>((resolve, reject) => {
+      if (options?.signal?.aborted) {
+        reject(new DOMException("Upload cancelled", "AbortError"));
+        return;
+      }
+
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", url, true);
+      xhr.withCredentials = true;
+
+      if (token) {
+        xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+      }
+
+      if (options?.onProgress) {
+        xhr.upload.onprogress = (event) => {
+          if (event.lengthComputable) {
+            options.onProgress!(event.loaded, event.total);
+          }
+        };
+      }
+
+      const onAbort = () => {
+        xhr.abort();
+      };
+      options?.signal?.addEventListener("abort", onAbort, { once: true });
+
+      const cleanup = () => {
+        options?.signal?.removeEventListener("abort", onAbort);
+      };
+
+      xhr.onabort = () => {
+        cleanup();
+        reject(new DOMException("Upload cancelled", "AbortError"));
+      };
+
+      xhr.onerror = () => {
+        cleanup();
+        reject(new Error("Network error connecting to backend API during upload."));
+      };
+
+      xhr.onload = () => {
+        cleanup();
+        let json: ApiResponse<T> | null = null;
+        try {
+          json = JSON.parse(xhr.responseText);
+        } catch {
+          // non-JSON response
+        }
+
+        if (xhr.status >= 200 && xhr.status < 300 && json?.success !== false) {
+          resolve((json?.data ?? null) as T);
+          return;
+        }
+
+        if (xhr.status === 401) {
+          this.clearToken();
+        }
+        const errorMsg =
+          json?.message || `Upload failed with status ${xhr.status} (${xhr.statusText || "Error"})`;
+        const err = new Error(errorMsg) as Error & { code?: string; details?: any; status: number };
+        err.code = json?.code;
+        err.details = json?.details;
+        err.status = xhr.status;
+        reject(err);
+      };
+
+      xhr.send(formData);
+    });
+  }
 }
 
 export const api = new ApiClient(API_BASE_URL);

@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { ObjectId } from "mongodb";
 import { getCollection } from "../config/database.js";
-import { ClientDoc, ProjectDoc, ActivityLogDoc } from "../models/types.js";
+import { ClientDoc, ProjectDoc, ActivityLogDoc, UserDoc, FavoriteDoc } from "../models/types.js";
 import { sendSuccess, sendError } from "../utils/response.js";
 
 function resolveClientQuery(id: string): any {
@@ -131,6 +131,70 @@ export async function deleteClient(req: Request, res: Response, next: NextFuncti
 
     await clientsCol.deleteOne(query);
     return sendSuccess(res, { deleted: true, id }, "Client deleted.");
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function listClientLogins(req: Request, res: Response, next: NextFunction) {
+  try {
+    const usersCol = await getCollection<UserDoc>("users");
+    const favoritesCol = await getCollection<FavoriteDoc>("favorites");
+
+    // Fetch all users who are registered clients (non-staff)
+    const clientUsers = await usersCol
+      .find({
+        $or: [
+          { isStaff: false },
+          { roles: "client" },
+          { role: "client" as any },
+        ],
+      })
+      .sort({ lastLoginAt: -1, createdAt: -1 })
+      .toArray();
+
+    // Enrich with their favorites count and details
+    const clientsWithLogins = await Promise.all(
+      clientUsers.map(async (u) => {
+        const userIdStr = String(u._id);
+        const userEmail = (u.email || "").toLowerCase();
+
+        const userFavorites = await favoritesCol
+          .find({
+            $or: [{ userId: userIdStr }, { userEmail }],
+          })
+          .sort({ createdAt: -1 } as any)
+          .toArray();
+
+        return {
+          id: userIdStr,
+          _id: userIdStr,
+          fullName: u.fullName || "Studio Client",
+          email: u.email,
+          avatarUrl: u.avatarUrl || null,
+          phone: u.phone || null,
+          title: u.title || "Active Client",
+          role: "client",
+          isStaff: false,
+          loginMethod: u.loginMethod || (u.avatarUrl?.includes("googleusercontent") ? "google" : "email"),
+          lastLoginAt: u.lastLoginAt || u.updatedAt || u.createdAt,
+          createdAt: u.createdAt,
+          loginCount: u.loginCount || 1,
+          favoritesCount: userFavorites.length,
+          favorites: userFavorites.map((f) => ({
+            id: f.photoId,
+            photoId: f.photoId,
+            title: f.photo?.title || "Inspiration",
+            category: f.photo?.category || "Living & Salon",
+            url: f.photo?.url || "",
+            thumbnailUrl: f.photo?.thumbnailUrl || f.photo?.url || "",
+            createdAt: f.createdAt,
+          })),
+        };
+      })
+    );
+
+    return sendSuccess(res, clientsWithLogins, "Client logins retrieved successfully.");
   } catch (err) {
     next(err);
   }

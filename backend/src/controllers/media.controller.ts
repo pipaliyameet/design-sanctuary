@@ -19,13 +19,38 @@ import {
   getOrFetchCachedImage,
   invalidateImageCache,
   preloadDriveImages,
+  primeImageCache,
 } from "../services/imageCache.service.js";
 import { invalidatePublicCache } from "./public.controller.js";
 
 const ALLOWED_IMAGE_MIMES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-const ALLOWED_VIDEO_MIMES = ["video/mp4", "video/webm", "video/quicktime"];
+const ALLOWED_VIDEO_MIMES = [
+  "video/mp4",
+  "video/webm",
+  "video/quicktime",
+  "video/x-m4v",
+  "video/3gpp",
+  "video/mpeg",
+  "video/ogg",
+  "video/x-matroska",
+  "video/x-msvideo",
+];
+const VIDEO_EXT_REGEX = /\.(mp4|mov|webm|m4v|3gp|mkv|avi)$/i;
+const IMAGE_EXT_REGEX = /\.(jpe?g|png|webp|gif)$/i;
 const MAX_IMAGE_SIZE = 50 * 1024 * 1024; // 50MB
 const MAX_VIDEO_SIZE = 150 * 1024 * 1024; // 150MB
+
+function isVideoFileInput(file: Express.Multer.File): boolean {
+  const mime = (file.mimetype || "").toLowerCase();
+  if (ALLOWED_VIDEO_MIMES.includes(mime) || mime.startsWith("video/")) return true;
+  return VIDEO_EXT_REGEX.test(file.originalname || "");
+}
+
+function isImageFileInput(file: Express.Multer.File): boolean {
+  const mime = (file.mimetype || "").toLowerCase();
+  if (ALLOWED_IMAGE_MIMES.includes(mime) || mime.startsWith("image/")) return true;
+  return IMAGE_EXT_REGEX.test(file.originalname || "");
+}
 
 /**
  * Public/Admin Endpoint: Returns current Google Drive integration health status
@@ -33,6 +58,22 @@ const MAX_VIDEO_SIZE = 150 * 1024 * 1024; // 150MB
 export async function getDriveStatusHandler(req: Request, res: Response) {
   const status = await checkGoogleDriveHealth();
   return sendSuccess(res, status);
+}
+
+/**
+ * Normalizes media URLs so local upload fallback URLs always point to the active backend port
+ */
+function sanitizeMediaUrl(rawUrl?: string | null): string {
+  if (!rawUrl) return "";
+  const currentPort = env.PORT || 5002;
+  const currentBase = process.env.BACKEND_PUBLIC_URL || `http://localhost:${currentPort}`;
+  if (rawUrl.includes("/api/media/local/")) {
+    const filename = rawUrl.split("/api/media/local/").pop();
+    if (filename) {
+      return `${currentBase}/api/media/local/${filename}`;
+    }
+  }
+  return rawUrl;
 }
 
 /**
@@ -74,36 +115,39 @@ export async function getHomepageMedia(req: Request, res: Response, next: NextFu
       uniqueItems.push(m);
     }
 
-    const formatted = uniqueItems.map((m: any, idx: number) => ({
-      id: String(m._id),
-      _id: String(m._id),
-      driveFileId: m.driveFileId,
-      fileName: m.fileName,
-      title: m.title || m.caption || m.fileName || `Architectural Work #${idx + 1}`,
-      caption: m.caption || m.description || m.title || "",
-      description: m.description || m.alt || m.caption || "",
-      category: m.category || "Living & Salon",
-      mediaType: m.mediaType || (m.mimeType?.startsWith("video/") ? "video" : "image"),
-      url: m.driveUrl || (m.driveFileId ? `https://lh3.googleusercontent.com/d/${m.driveFileId}` : ""),
-      thumbnailUrl:
-        m.thumbnailUrl ||
-        m.driveUrl ||
-        (m.driveFileId ? `https://drive.google.com/thumbnail?id=${m.driveFileId}&sz=w800` : ""),
-      thumbnail_url:
-        m.thumbnailUrl ||
-        m.driveUrl ||
-        (m.driveFileId ? `https://drive.google.com/thumbnail?id=${m.driveFileId}&sz=w800` : ""),
-      isHomepageVisible: m.isHomepageVisible ?? m.isFeatured ?? true,
-      homepageOrder: m.homepageOrder ?? m.sortOrder ?? idx + 1,
-      projectId: m.projectId || "altamount-penthouse",
-      projectTitle: m.projectTitle || "The Altamount Penthouse",
-      tags: m.tags || [],
-      size: m.size || 0,
-      createdAt: m.createdAt,
-    }));
+    const formatted = uniqueItems.map((m: any, idx: number) => {
+      const isVid = m.mediaType === "video" || (typeof m.mimeType === "string" && m.mimeType.startsWith("video/"));
+      return {
+        id: String(m._id),
+        _id: String(m._id),
+        driveFileId: m.driveFileId,
+        fileName: m.fileName,
+        title: m.title || m.caption || m.fileName || `Architectural Work #${idx + 1}`,
+        caption: m.caption || m.description || m.title || "",
+        description: m.description || m.alt || m.caption || "",
+        category: m.category || (isVid ? "Videos" : "Living & Salon"),
+        mediaType: isVid ? "video" : m.mediaType || "image",
+        mimeType: m.mimeType,
+        url: sanitizeMediaUrl(m.driveUrl || (m as any).url) || (m.driveFileId ? `https://lh3.googleusercontent.com/d/${m.driveFileId}` : ""),
+        streamUrl: isVid && m.driveFileId ? `/api/media/stream-video/${m.driveFileId}` : undefined,
+        thumbnailUrl:
+          sanitizeMediaUrl(m.thumbnailUrl || m.driveUrl || (m as any).url) ||
+          (m.driveFileId ? `https://drive.google.com/thumbnail?id=${m.driveFileId}&sz=w800` : ""),
+        thumbnail_url:
+          sanitizeMediaUrl(m.thumbnailUrl || m.driveUrl || (m as any).url) ||
+          (m.driveFileId ? `https://drive.google.com/thumbnail?id=${m.driveFileId}&sz=w800` : ""),
+        isHomepageVisible: m.isHomepageVisible ?? m.isFeatured ?? true,
+        homepageOrder: m.homepageOrder ?? m.sortOrder ?? idx + 1,
+        projectId: m.projectId || "altamount-penthouse",
+        projectTitle: m.projectTitle || "The Altamount Penthouse",
+        tags: m.tags || [],
+        size: m.size || 0,
+        createdAt: m.createdAt,
+      };
+    });
 
     // Preload top homepage photos in memory & disk cache for instantaneous delivery
-    const driveIds = formatted.map((m: any) => m.driveFileId).filter(Boolean);
+    const driveIds = formatted.filter((m: any) => m.mediaType !== "video").map((m: any) => m.driveFileId).filter(Boolean);
     preloadDriveImages(driveIds);
 
     res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
@@ -272,9 +316,9 @@ export async function uploadMedia(req: Request, res: Response, next: NextFunctio
       for (let i = 0; i < rawFiles.length; i++) {
         const file = rawFiles[i];
 
-        // 1. Validation: MIME Type
-        const isImage = ALLOWED_IMAGE_MIMES.includes(file.mimetype);
-        const isVideo = ALLOWED_VIDEO_MIMES.includes(file.mimetype);
+        // 1. Validation: MIME Type / File Extension
+        const isVideo = isVideoFileInput(file);
+        const isImage = !isVideo && isImageFileInput(file);
 
         if (!isImage && !isVideo) {
           return sendError(
@@ -307,6 +351,9 @@ export async function uploadMedia(req: Request, res: Response, next: NextFunctio
         });
 
         uploadedDriveIds.push(driveResult.fileId);
+        if (!isVideo) {
+          primeImageCache(driveResult.fileId, file.buffer, file.mimetype);
+        }
 
         const parsedTags = Array.isArray(tags)
           ? tags
@@ -362,17 +409,22 @@ export async function uploadMedia(req: Request, res: Response, next: NextFunctio
         });
       }
 
-      await activityCol.insertOne({
-        projectId: projectId || null,
-        actorId: req.user?.id || null,
-        actorLabel: req.user?.fullName || "Studio Owner",
-        action: "Uploaded Media to Google Drive",
-        entity: "media",
-        entityId: createdRecords[0]?.id || "",
-        entityTitle: createdRecords.map((r) => r.fileName).join(", "),
-        detail: `Uploaded ${createdRecords.length} file(s) to permanent Google Drive vault`,
-        createdAt: now,
-      });
+      // Log activity asynchronously so upload response returns immediately after DB save
+      activityCol
+        .insertOne({
+          projectId: projectId || null,
+          actorId: req.user?.id || null,
+          actorLabel: req.user?.fullName || "Studio Owner",
+          action: "Uploaded Media to Google Drive",
+          entity: "media",
+          entityId: createdRecords[0]?.id || "",
+          entityTitle: createdRecords.map((r) => r.fileName).join(", "),
+          detail: `Uploaded ${createdRecords.length} file(s) to permanent Google Drive vault`,
+          createdAt: now,
+        })
+        .catch((logErr) => console.warn("[uploadMedia] Activity log warning:", logErr));
+
+      invalidatePublicCache();
 
       const responseData = createdRecords.length === 1 ? createdRecords[0] : createdRecords;
       return sendSuccess(
@@ -433,31 +485,34 @@ export async function listMedia(req: Request, res: Response, next: NextFunction)
     }
 
     const items = await mediaCol.find(query).sort({ homepageOrder: 1, sortOrder: 1, createdAt: -1 }).toArray();
-    const formatted = items.map((m: any, idx: number) => ({
-      ...m,
-      id: String(m._id),
-      _id: String(m._id),
-      driveFileId: m.driveFileId,
-      url: m.driveUrl || (m.driveFileId ? `https://lh3.googleusercontent.com/d/${m.driveFileId}` : ""),
-      thumbnail_url:
-        m.thumbnailUrl ||
-        m.driveUrl ||
-        (m.driveFileId ? `https://drive.google.com/thumbnail?id=${m.driveFileId}&sz=w800` : ""),
-      thumbnailUrl:
-        m.thumbnailUrl ||
-        m.driveUrl ||
-        (m.driveFileId ? `https://drive.google.com/thumbnail?id=${m.driveFileId}&sz=w800` : ""),
-      title: m.title || m.caption || m.fileName || "Architectural Work",
-      caption: m.caption || m.title || "",
-      description: m.description || m.alt || m.caption || "",
-      project_title: m.projectTitle || "The Altamount Penthouse",
-      tags: m.tags || [],
-      mediaType: m.mediaType || (m.mimeType?.startsWith("video/") ? "video" : "image"),
-      isHomepageVisible: m.isHomepageVisible ?? m.isFeatured ?? false,
-      homepageOrder: m.homepageOrder ?? m.sortOrder ?? idx + 1,
-      uploaded_by: m.uploadedBy || "Owner / Studio Principal",
-      upload_date: m.createdAt,
-    }));
+    const formatted = items.map((m: any, idx: number) => {
+      const isVid = m.mediaType === "video" || (typeof m.mimeType === "string" && m.mimeType.startsWith("video/"));
+      return {
+        ...m,
+        id: String(m._id),
+        _id: String(m._id),
+        driveFileId: m.driveFileId,
+        url: sanitizeMediaUrl(m.driveUrl || (m as any).url) || (m.driveFileId ? `https://lh3.googleusercontent.com/d/${m.driveFileId}` : ""),
+        streamUrl: isVid && m.driveFileId ? `/api/media/stream-video/${m.driveFileId}` : undefined,
+        thumbnail_url:
+          sanitizeMediaUrl(m.thumbnailUrl || m.driveUrl || (m as any).url) ||
+          (m.driveFileId ? `https://drive.google.com/thumbnail?id=${m.driveFileId}&sz=w800` : ""),
+        thumbnailUrl:
+          sanitizeMediaUrl(m.thumbnailUrl || m.driveUrl || (m as any).url) ||
+          (m.driveFileId ? `https://drive.google.com/thumbnail?id=${m.driveFileId}&sz=w800` : ""),
+        title: m.title || m.caption || m.fileName || "Architectural Work",
+        caption: m.caption || m.title || "",
+        description: m.description || m.alt || m.caption || "",
+        project_title: m.projectTitle || "The Altamount Penthouse",
+        tags: m.tags || [],
+        mediaType: isVid ? "video" : m.mediaType || "image",
+        mimeType: m.mimeType,
+        isHomepageVisible: m.isHomepageVisible ?? m.isFeatured ?? false,
+        homepageOrder: m.homepageOrder ?? m.sortOrder ?? idx + 1,
+        uploaded_by: m.uploadedBy || "Owner / Studio Principal",
+        upload_date: m.createdAt,
+      };
+    });
     return sendSuccess(res, formatted);
   } catch (err) {
     next(err);
@@ -482,8 +537,8 @@ export async function getMediaById(req: Request, res: Response, next: NextFuncti
     return sendSuccess(res, {
       ...item,
       id: String(item._id),
-      url: item.driveUrl,
-      thumbnail_url: item.thumbnailUrl || item.driveUrl,
+      url: sanitizeMediaUrl(item.driveUrl),
+      thumbnail_url: sanitizeMediaUrl(item.thumbnailUrl || item.driveUrl),
       title: item.title || item.caption || item.fileName,
       project_title: (item as any).projectTitle || "Studio Archive",
     });
@@ -527,6 +582,8 @@ export async function updateMedia(req: Request, res: Response, next: NextFunctio
       return sendError(res, "Media asset not found.", 404, "NOT_FOUND");
     }
 
+    invalidatePublicCache();
+
     return sendSuccess(res, result, "Media metadata updated successfully.");
   } catch (err) {
     next(err);
@@ -554,8 +611,8 @@ export async function replaceMediaFile(req: Request, res: Response, next: NextFu
       return sendError(res, "Media asset not found.", 404, "NOT_FOUND");
     }
 
-    const isImage = ALLOWED_IMAGE_MIMES.includes(file.mimetype);
-    const isVideo = ALLOWED_VIDEO_MIMES.includes(file.mimetype);
+    const isVideo = isVideoFileInput(file);
+    const isImage = !isVideo && isImageFileInput(file);
     if (!isImage && !isVideo) {
       return sendError(res, "Unsupported replacement file format.", 400, "INVALID_FILE_TYPE");
     }
@@ -660,6 +717,86 @@ export async function reorderHomepageMedia(req: Request, res: Response, next: Ne
 
 
 /**
+ * Shared helper to permanently remove a media asset from Google Drive, MongoDB, case studies, and cache.
+ */
+async function deleteSingleMediaCore(
+  item: MediaDoc,
+  rawId: string,
+  mediaCol: Awaited<ReturnType<typeof getCollection<MediaDoc>>>,
+): Promise<{ id: string; driveDeleted: boolean; driveErrorMsg: string | null }> {
+  let driveDeleteSuccess = true;
+  let driveErrorMsg: string | null = null;
+
+  if (item.driveFileId) {
+    try {
+      await deleteFileFromDrive(item.driveFileId);
+    } catch (driveErr: any) {
+      driveDeleteSuccess = false;
+      driveErrorMsg = driveErr?.message || "Could not delete from Google Drive";
+      console.warn(`[Google Drive] Could not delete file ${item.driveFileId} from Drive:`, driveErrorMsg);
+    }
+  }
+
+  // Delete ALL duplicates and metadata for this media asset from MongoDB
+  const deleteFilters: any[] = [{ _id: item._id }];
+  if (ObjectId.isValid(rawId)) {
+    deleteFilters.push({ _id: new ObjectId(rawId) });
+  }
+  deleteFilters.push({ _id: rawId });
+  if (item.driveFileId) {
+    deleteFilters.push({ driveFileId: item.driveFileId });
+  }
+  await mediaCol.deleteMany({ $or: deleteFilters });
+
+  // Clean up references in case studies if photo was in a gallery
+  try {
+    const caseStudiesCol = await getCollection<CaseStudyDoc>("caseStudies");
+    if (item.driveFileId) {
+      await caseStudiesCol.updateMany(
+        {},
+        {
+          $pull: {
+            gallery: {
+              $or: [
+                { url: { $regex: item.driveFileId, $options: "i" } },
+                { driveFileId: item.driveFileId },
+              ],
+            },
+          } as any,
+        },
+      );
+    }
+  } catch (cleanErr) {
+    console.warn("[deleteMedia] Case study gallery clean note:", cleanErr);
+  }
+
+  if (item.driveFileId) {
+    invalidateImageCache(item.driveFileId);
+  }
+
+  return {
+    id: String(item._id),
+    driveDeleted: driveDeleteSuccess,
+    driveErrorMsg,
+  };
+}
+
+async function resolveMediaByAnyId(
+  id: string,
+  mediaCol: Awaited<ReturnType<typeof getCollection<MediaDoc>>>,
+): Promise<MediaDoc | null> {
+  const query = ObjectId.isValid(id) ? { _id: new ObjectId(id) } : { _id: id };
+  let item = await mediaCol.findOne(query as any);
+  if (!item && ObjectId.isValid(id)) {
+    item = await mediaCol.findOne({ _id: id } as any);
+  }
+  if (!item) {
+    item = await mediaCol.findOne({ driveFileId: id } as any);
+  }
+  return item;
+}
+
+/**
  * Permanent Delete Media: Deletes from Google Drive first, then deletes from MongoDB Atlas
  */
 export async function deleteMedia(req: Request, res: Response, next: NextFunction) {
@@ -667,66 +804,13 @@ export async function deleteMedia(req: Request, res: Response, next: NextFunctio
     const { id } = req.params;
     const mediaCol = await getCollection<MediaDoc>("media");
     const activityCol = await getCollection<ActivityLogDoc>("activityLogs");
-    const query = ObjectId.isValid(id) ? { _id: new ObjectId(id) } : { _id: id };
 
-    let item = await mediaCol.findOne(query as any);
-    if (!item && ObjectId.isValid(id)) {
-      item = await mediaCol.findOne({ _id: id } as any);
-    }
-    if (!item) {
-      item = await mediaCol.findOne({ driveFileId: id } as any);
-    }
-
+    const item = await resolveMediaByAnyId(id, mediaCol);
     if (!item) {
       return sendError(res, "Media asset not found in database.", 404, "NOT_FOUND");
     }
 
-    // 1. Attempt to delete file from Google Drive
-    let driveDeleteSuccess = true;
-    let driveErrorMsg: string | null = null;
-
-    if (item.driveFileId) {
-      try {
-        await deleteFileFromDrive(item.driveFileId);
-      } catch (driveErr: any) {
-        driveDeleteSuccess = false;
-        driveErrorMsg = driveErr?.message || "Could not delete from Google Drive";
-        console.warn(`[Google Drive] Could not delete file ${item.driveFileId} from Drive:`, driveErrorMsg);
-      }
-    }
-
-    // 2. Delete ALL duplicates and metadata for this media asset from MongoDB
-    const deleteFilters: any[] = [{ _id: item._id }];
-    if (ObjectId.isValid(id)) {
-      deleteFilters.push({ _id: new ObjectId(id) });
-    }
-    deleteFilters.push({ _id: id });
-    if (item.driveFileId) {
-      deleteFilters.push({ driveFileId: item.driveFileId });
-    }
-    await mediaCol.deleteMany({ $or: deleteFilters });
-
-    // 3. Clean up references in case studies if photo was in a gallery
-    try {
-      const caseStudiesCol = await getCollection<CaseStudyDoc>("caseStudies");
-      if (item.driveFileId) {
-        await caseStudiesCol.updateMany(
-          {},
-          {
-            $pull: {
-              gallery: {
-                $or: [
-                  { url: { $regex: item.driveFileId, $options: "i" } },
-                  { driveFileId: item.driveFileId },
-                ],
-              },
-            } as any,
-          }
-        );
-      }
-    } catch (cleanErr) {
-      console.warn("[deleteMedia] Case study gallery clean note:", cleanErr);
-    }
+    const result = await deleteSingleMediaCore(item, id, mediaCol);
 
     await activityCol.insertOne({
       projectId: item.projectId || null,
@@ -734,32 +818,119 @@ export async function deleteMedia(req: Request, res: Response, next: NextFunctio
       actorLabel: req.user?.fullName || "Owner / Studio Admin",
       action: "Permanently Deleted Media Asset",
       entity: "media",
-      entityId: String(item._id),
+      entityId: result.id,
       entityTitle: item.fileName,
-      detail: driveDeleteSuccess
+      detail: result.driveDeleted
         ? `Deleted photo (${item.caption || item.driveFileId}) permanently from Google Drive & database`
-        : `Removed photo (${item.caption || item.driveFileId}) from studio database. Note: Drive file could not be deleted (${driveErrorMsg}).`,
+        : `Removed photo (${item.caption || item.driveFileId}) from studio database. Note: Drive file could not be deleted (${result.driveErrorMsg}).`,
       createdAt: new Date(),
     });
 
-    if (item.driveFileId) {
-      invalidateImageCache(item.driveFileId);
-    }
     invalidatePublicCache();
 
     return sendSuccess(
       res,
       {
         deleted: true,
-        id: String(item._id),
-        driveDeleted: driveDeleteSuccess,
-        warning: driveDeleteSuccess
+        id: result.id,
+        driveDeleted: result.driveDeleted,
+        warning: result.driveDeleted
           ? undefined
-          : `Removed from studio website, but original Google Drive file could not be deleted due to permissions (${driveErrorMsg}).`,
+          : `Removed from studio website, but original Google Drive file could not be deleted due to permissions (${result.driveErrorMsg}).`,
       },
-      driveDeleteSuccess
+      result.driveDeleted
         ? "Media asset deleted permanently from Google Drive and database."
         : "Media asset removed from studio database and website.",
+    );
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Bulk Permanent Delete Media: Deletes many photos at once from Google Drive and MongoDB
+ */
+export async function bulkDeleteMedia(req: Request, res: Response, next: NextFunction) {
+  try {
+    const rawIds = Array.isArray(req.body?.ids) ? req.body.ids : [];
+    const ids = Array.from(
+      new Set(
+        rawIds
+          .map((v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v).trim() : ""))
+          .filter(Boolean),
+      ),
+    ) as string[];
+
+    if (ids.length === 0) {
+      return sendError(res, "Please select at least one photo to delete.", 400, "MISSING_IDS");
+    }
+
+    const mediaCol = await getCollection<MediaDoc>("media");
+    const activityCol = await getCollection<ActivityLogDoc>("activityLogs");
+
+    // Resolve all distinct target items first
+    const resolvedItemsMap = new Map<string, { item: MediaDoc; rawId: string }>();
+    for (const rawId of ids) {
+      const item = await resolveMediaByAnyId(rawId, mediaCol);
+      if (item) {
+        const canonicalKey = String(item._id);
+        if (!resolvedItemsMap.has(canonicalKey)) {
+          resolvedItemsMap.set(canonicalKey, { item, rawId });
+        }
+      }
+    }
+
+    const targets = Array.from(resolvedItemsMap.values());
+    if (targets.length === 0) {
+      return sendError(res, "None of the selected media assets were found.", 404, "NOT_FOUND");
+    }
+
+    // Delete in bounded concurrent batches of 5 to balance speed & Drive API limits
+    const BATCH_SIZE = 5;
+    const deletedIds: string[] = [];
+    const driveWarnings: string[] = [];
+    let driveDeletedCount = 0;
+
+    for (let i = 0; i < targets.length; i += BATCH_SIZE) {
+      const batch = targets.slice(i, i + BATCH_SIZE);
+      const batchResults = await Promise.all(
+        batch.map(({ item, rawId }) => deleteSingleMediaCore(item, rawId, mediaCol)),
+      );
+      for (const r of batchResults) {
+        deletedIds.push(r.id);
+        if (r.driveDeleted) {
+          driveDeletedCount++;
+        } else if (r.driveErrorMsg) {
+          driveWarnings.push(`${r.id}: ${r.driveErrorMsg}`);
+        }
+      }
+    }
+
+    await activityCol.insertOne({
+      projectId: null,
+      actorId: req.user?.id || null,
+      actorLabel: req.user?.fullName || "Owner / Studio Admin",
+      action: "Bulk Deleted Media Assets",
+      entity: "media",
+      entityId: deletedIds[0] || "",
+      entityTitle: `${deletedIds.length} media assets`,
+      detail: `Bulk deleted ${deletedIds.length} photo(s) (${driveDeletedCount} removed from Google Drive).`,
+      createdAt: new Date(),
+    });
+
+    invalidatePublicCache();
+
+    return sendSuccess(
+      res,
+      {
+        deleted: true,
+        deletedCount: deletedIds.length,
+        requestedCount: ids.length,
+        driveDeletedCount,
+        deletedIds,
+        driveWarnings: driveWarnings.length > 0 ? driveWarnings : undefined,
+      },
+      `Successfully deleted ${deletedIds.length} photo(s).`,
     );
   } catch (err) {
     next(err);
@@ -791,6 +962,7 @@ export async function proxyDriveImage(req: Request, res: Response, next: NextFun
     }
 
     res.setHeader("Content-Type", cached.contentType);
+    res.setHeader("Content-Disposition", "inline");
     res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
     res.setHeader("ETag", cached.etag);
     res.setHeader("Last-Modified", cached.lastModified.toUTCString());
@@ -822,6 +994,7 @@ function streamLocalVideoFile(filePath: string, req: Request, res: Response): bo
         "Accept-Ranges": "bytes",
         "Content-Length": chunksize,
         "Content-Type": "video/mp4",
+        "Content-Disposition": "inline",
         "Cache-Control": "public, max-age=86400",
       });
       file.pipe(res);
@@ -829,6 +1002,7 @@ function streamLocalVideoFile(filePath: string, req: Request, res: Response): bo
       res.writeHead(200, {
         "Content-Length": fileSize,
         "Content-Type": "video/mp4",
+        "Content-Disposition": "inline",
         "Accept-Ranges": "bytes",
         "Cache-Control": "public, max-age=86400",
       });
@@ -905,15 +1079,7 @@ export async function streamVideo(req: Request, res: Response, next: NextFunctio
       });
 
       if (!driveRes.ok) {
-        // Fall back gracefully rather than serving virus-scan HTML
-        const fallbackCandidates = [
-          path.resolve(process.cwd(), "frontend/public/videos/architectural-film-01.mp4"),
-          path.resolve(process.cwd(), "../frontend/public/videos/architectural-film-01.mp4"),
-        ];
-        for (const fb of fallbackCandidates) {
-          if (streamLocalVideoFile(fb, req, res)) return;
-        }
-        return sendError(res, "Unable to stream upstream Google Drive video.", 502);
+        return sendError(res, "Unable to stream upstream Google Drive video.", driveRes.status === 404 ? 404 : 502);
       }
 
       const status = driveRes.status;
@@ -924,31 +1090,38 @@ export async function streamVideo(req: Request, res: Response, next: NextFunctio
           res.setHeader(key, val);
         }
       }
+      if (!driveRes.headers.get("accept-ranges")) {
+        res.setHeader("Accept-Ranges", "bytes");
+      }
+      res.setHeader("Content-Disposition", "inline");
       res.setHeader("Cache-Control", "public, max-age=3600");
 
       if (driveRes.body) {
         const reader = driveRes.body.getReader();
-        const pump = async () => {
-          while (true) {
+        let clientClosed = false;
+        const onClose = () => {
+          clientClosed = true;
+          reader.cancel().catch(() => {});
+        };
+        req.on("close", onClose);
+        try {
+          while (!clientClosed) {
             const { done, value } = await reader.read();
-            if (done) break;
+            if (done || clientClosed) break;
             res.write(value);
           }
-          res.end();
-        };
-        await pump();
+          if (!res.writableEnded) res.end();
+        } finally {
+          req.off("close", onClose);
+        }
       } else {
         res.end();
       }
     } catch {
-      const fallbackCandidates = [
-        path.resolve(process.cwd(), "frontend/public/videos/architectural-film-01.mp4"),
-        path.resolve(process.cwd(), "../frontend/public/videos/architectural-film-01.mp4"),
-      ];
-      for (const fb of fallbackCandidates) {
-        if (streamLocalVideoFile(fb, req, res)) return;
+      if (!res.headersSent) {
+        return sendError(res, "Video playback error.", 500);
       }
-      return sendError(res, "Video playback error.", 500);
+      if (!res.writableEnded) res.end();
     }
   } catch (err) {
     next(err);
@@ -1293,9 +1466,23 @@ export async function serveLocalMedia(req: Request, res: Response) {
 
     const fs = await import("fs");
     const path = await import("path");
-    const filePath = path.resolve(process.cwd(), "uploads", filename);
 
-    if (!fs.existsSync(filePath)) {
+    // Search across possible uploads directories
+    const candidatePaths = [
+      path.resolve(process.cwd(), "uploads", filename),
+      path.resolve(process.cwd(), "backend", "uploads", filename),
+      path.resolve(process.cwd(), "..", "backend", "uploads", filename),
+    ];
+
+    let foundPath: string | null = null;
+    for (const p of candidatePaths) {
+      if (fs.existsSync(p)) {
+        foundPath = p;
+        break;
+      }
+    }
+
+    if (!foundPath) {
       return res.status(404).send("File not found");
     }
 
@@ -1313,7 +1500,7 @@ export async function serveLocalMedia(req: Request, res: Response) {
 
     res.setHeader("Content-Type", mimeMap[ext] || "application/octet-stream");
     res.setHeader("Cache-Control", "public, max-age=86400, immutable");
-    return fs.createReadStream(filePath).pipe(res);
+    return fs.createReadStream(foundPath).pipe(res);
   } catch (err: any) {
     return res.status(500).send(err?.message || "Internal server error");
   }
