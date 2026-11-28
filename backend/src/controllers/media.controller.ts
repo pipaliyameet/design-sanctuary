@@ -146,11 +146,7 @@ export async function getHomepageMedia(req: Request, res: Response, next: NextFu
       };
     });
 
-    // Preload top homepage photos in memory & disk cache for instantaneous delivery
-    const driveIds = formatted.filter((m: any) => m.mediaType !== "video").map((m: any) => m.driveFileId).filter(Boolean);
-    preloadDriveImages(driveIds);
-
-    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
     return sendSuccess(res, formatted);
   } catch (err) {
     next(err);

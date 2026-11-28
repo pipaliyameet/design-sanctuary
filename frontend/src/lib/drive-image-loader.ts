@@ -105,12 +105,22 @@ export function extractGoogleDriveId(srcOrId?: string): string | null {
 }
 
 /**
+ * Builds responsive srcset for Google Edge CDN (lh3.googleusercontent.com) with WebP (-rw).
+ */
+export function buildDriveSrcSet(extractedId: string): string {
+  return [480, 800, 1200, 1600]
+    .map((w) => `https://lh3.googleusercontent.com/d/${extractedId}=w${w}-rw ${w}w`)
+    .join(", ");
+}
+
+/**
  * Builds an optimized, ordered list of high-availability Google Drive image endpoints.
  */
 export function buildDriveCandidateUrls(
   src?: string,
   driveId?: string,
   fallbackUrls: string[] = [],
+  targetWidth: number = 1200,
 ): string[] {
   const extractedId = extractGoogleDriveId(driveId) || extractGoogleDriveId(src);
   const candidates: string[] = [];
@@ -138,17 +148,17 @@ export function buildDriveCandidateUrls(
       candidates.push(knownWorking);
     }
 
-    // 1. Google High-Res Thumbnail (Most robust & universally accessible Google Drive endpoint)
-    const thumb1000 = `https://drive.google.com/thumbnail?id=${extractedId}&sz=w1000`;
-    if (!candidates.includes(thumb1000)) candidates.push(thumb1000);
+    // 1. Direct Google Edge CDN with WebP negotiation & responsive sizing (0 redirects, ~55-60% smaller)
+    const edgeWebp = `https://lh3.googleusercontent.com/d/${extractedId}=w${targetWidth}-rw`;
+    if (!candidates.includes(edgeWebp)) candidates.push(edgeWebp);
 
-    // 2. Direct Google Edge CDN
-    const edgeCdn = `https://lh3.googleusercontent.com/d/${extractedId}`;
+    // 2. Direct Google Edge CDN (JPEG/original fallback, 0 redirects)
+    const edgeCdn = `https://lh3.googleusercontent.com/d/${extractedId}=w${targetWidth}`;
     if (!candidates.includes(edgeCdn)) candidates.push(edgeCdn);
 
-    // 3. Google Medium Thumbnail
-    const thumb800 = `https://drive.google.com/thumbnail?id=${extractedId}&sz=w800`;
-    if (!candidates.includes(thumb800)) candidates.push(thumb800);
+    // 3. Google High-Res Thumbnail (Universal Google Drive endpoint)
+    const thumb1000 = `https://drive.google.com/thumbnail?id=${extractedId}&sz=w1000`;
+    if (!candidates.includes(thumb1000)) candidates.push(thumb1000);
 
     // 4. High-speed backend cached proxy (RAM LRU, verified Service Account, 0ms on warm)
     const backendProxy = `${proxyBase}/media/drive-image/${extractedId}`;

@@ -118,7 +118,7 @@ export function ArchitecturalFilmsSection({
                   muted
                   loop
                   playsInline
-                  preload="auto"
+                  preload="metadata"
                   controls={false}
                   disablePictureInPicture
                   controlsList="nodownload nofullscreen noremoteplayback noplaybackrate"

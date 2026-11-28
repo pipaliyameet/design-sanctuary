@@ -77,7 +77,12 @@ const enquirySchema = z.object({
 
 export async function getHomeData(req: Request, res: Response, next: NextFunction) {
   try {
-    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
+
+    const cached = getCached<any>("home_data");
+    if (cached) {
+      return sendSuccess(res, cached);
+    }
 
     const [caseStudiesCol, journalCol, mediaCol, servicesCol, processCol, testimonialsCol, materialsCol, settingsCol] =
       await Promise.all([
@@ -163,11 +168,7 @@ export async function getHomeData(req: Request, res: Response, next: NextFunctio
       createdAt: m.createdAt,
     }));
 
-    // Preload top homepage images in background
-    const preloadIds = homepageMedia
-      .map((m) => m.driveFileId)
-      .filter(Boolean) as string[];
-    preloadDriveImages(preloadIds);
+    // Preload skipped on serverless API response path to avoid background Drive bandwidth contention
 
     // Map and normalize case studies for public home
     let featuredProjects = caseStudiesDocs.map((p) => ({
@@ -283,6 +284,7 @@ export async function getHomeData(req: Request, res: Response, next: NextFunctio
       settings: settingsMap,
     };
 
+    setCached("home_data", payload);
     return sendSuccess(res, payload);
   } catch (err) {
     next(err);
@@ -291,7 +293,12 @@ export async function getHomeData(req: Request, res: Response, next: NextFunctio
 
 export async function getSiteSettings(req: Request, res: Response, next: NextFunction) {
   try {
-    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
+
+    const cached = getCached<any>("site_settings");
+    if (cached) {
+      return sendSuccess(res, cached);
+    }
 
     const settingsCol = await getCollection<SiteSettingsDoc>("siteSettings");
     const settingsDocs = await settingsCol.find({}).toArray();
@@ -310,6 +317,7 @@ export async function getSiteSettings(req: Request, res: Response, next: NextFun
       ...settingsMap,
     };
 
+    setCached("site_settings", payload);
     return sendSuccess(res, payload);
   } catch (err) {
     next(err);
@@ -318,7 +326,7 @@ export async function getSiteSettings(req: Request, res: Response, next: NextFun
 
 export async function listCaseStudies(req: Request, res: Response, next: NextFunction) {
   try {
-    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
 
     const { category } = req.query;
     const cacheKey = `case_studies_${category || "all"}`;
@@ -345,7 +353,7 @@ export async function listCaseStudies(req: Request, res: Response, next: NextFun
 
 export async function getCaseStudy(req: Request, res: Response, next: NextFunction) {
   try {
-    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
 
     const { slug } = req.params;
     const cacheKey = `study_${slug}`;
@@ -383,7 +391,7 @@ export async function getCaseStudy(req: Request, res: Response, next: NextFuncti
 
 export async function listServices(req: Request, res: Response, next: NextFunction) {
   try {
-    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
 
     const cacheKey = "services_list";
     const cached = getCached<any>(cacheKey);
@@ -409,7 +417,7 @@ export async function listServices(req: Request, res: Response, next: NextFuncti
 
 export async function listProcessSteps(req: Request, res: Response, next: NextFunction) {
   try {
-    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
 
     const cacheKey = "process_steps";
     const cached = getCached<any>(cacheKey);
@@ -429,7 +437,7 @@ export async function listProcessSteps(req: Request, res: Response, next: NextFu
 
 export async function listTestimonials(req: Request, res: Response, next: NextFunction) {
   try {
-    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
 
     const cacheKey = "testimonials_list";
     const cached = getCached<any>(cacheKey);
@@ -449,7 +457,7 @@ export async function listTestimonials(req: Request, res: Response, next: NextFu
 
 export async function listMaterials(req: Request, res: Response, next: NextFunction) {
   try {
-    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
 
     const cacheKey = "materials_list";
     const cached = getCached<any>(cacheKey);
@@ -469,7 +477,7 @@ export async function listMaterials(req: Request, res: Response, next: NextFunct
 
 export async function listJournalPosts(req: Request, res: Response, next: NextFunction) {
   try {
-    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
 
     const { tag } = req.query;
     const cacheKey = `journal_${tag || "all"}`;
@@ -494,7 +502,7 @@ export async function listJournalPosts(req: Request, res: Response, next: NextFu
 
 export async function getJournalPost(req: Request, res: Response, next: NextFunction) {
   try {
-    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
 
     const { slug } = req.params;
     const cacheKey = `journal_post_${slug}`;
@@ -565,7 +573,7 @@ export async function createEnquiry(req: Request, res: Response, next: NextFunct
 
 export async function listPublicMedia(req: Request, res: Response, next: NextFunction) {
   try {
-    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
 
     const { category, tag, search, page = "1", limit = "12" } = req.query;
     const cacheKey = `public_media_${category || ""}_${tag || ""}_${search || ""}_${page}_${limit}`;

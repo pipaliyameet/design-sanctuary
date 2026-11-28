@@ -4,6 +4,7 @@ import { Maximize2, Image as ImageIcon, RefreshCw } from "lucide-react";
 import {
   extractGoogleDriveId,
   buildDriveCandidateUrls,
+  buildDriveSrcSet,
   verifiedUrlsCache,
   failedUrlsCache,
   fileIdEndpointCache,
@@ -28,9 +29,11 @@ export interface DriveImageProps extends React.ImgHTMLAttributes<HTMLImageElemen
   fallbackUrls?: string[];
   showZoomBadge?: boolean;
   onOpenZoom?: () => void;
+  onStatusChange?: (status: "loading" | "loaded" | "error") => void;
   wrapperClassName?: string;
   autoAspect?: boolean;
   priority?: boolean;
+  eager?: boolean;
   maxRetries?: number;
 }
 
@@ -44,8 +47,10 @@ export function DriveImage({
   showZoomBadge = false,
   autoAspect = false,
   priority = false,
+  eager = false,
   maxRetries = 2,
   onOpenZoom,
+  onStatusChange,
   style,
   ...props
 }: DriveImageProps) {
@@ -135,6 +140,17 @@ export function DriveImage({
     return currentCandidate;
   }, [currentCandidate, attemptCount]);
 
+  // Use responsive srcset only when actively serving from lh3.googleusercontent.com WebP endpoint
+  const activeSrcSet = useMemo(() => {
+    if (!extractedId || attemptCount > 0) return undefined;
+    if (currentCandidate.includes("lh3.googleusercontent.com/d/") && currentCandidate.includes("-rw")) {
+      return buildDriveSrcSet(extractedId);
+    }
+    return undefined;
+  }, [extractedId, currentCandidate, attemptCount]);
+
+  const resolvedSizes = props.sizes || (priority ? "100vw" : "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw");
+
   const handleError = useCallback(() => {
     if (retryTimerRef.current) {
       clearTimeout(retryTimerRef.current);
@@ -197,6 +213,11 @@ export function DriveImage({
     [currentCandidate, src, extractedId, handleError],
   );
 
+  // Notify parent when loading status changes
+  useEffect(() => {
+    onStatusChange?.(status);
+  }, [status, onStatusChange]);
+
   // Generous 12-second safeguard for dead/zombie connections (avoids early aborts)
   useEffect(() => {
     if (status !== "loading" || !activeSrc) return;
@@ -239,16 +260,9 @@ export function DriveImage({
       style={wrapperStyle}
       onClick={onOpenZoom}
     >
-      {/* Sleek Skeleton Loading State */}
+      {/* Quiet Shimmer Surface While Loading (no text/icon clutter) */}
       {status === "loading" && (
-        <div className="absolute inset-0 z-0 bg-secondary/40 flex items-center justify-center animate-pulse">
-          <div className="flex flex-col items-center gap-2 text-foreground/60">
-            <ImageIcon className="size-6 animate-pulse" />
-            <span className="text-xs font-mono tracking-[0.08em] uppercase font-medium">
-              Loading Sanctuary…
-            </span>
-          </div>
-        </div>
+        <div className="absolute inset-0 z-0 bg-secondary/35 animate-pulse pointer-events-none" />
       )}
 
       {/* Fallback View if all candidate endpoints fail */}
@@ -268,10 +282,12 @@ export function DriveImage({
       ) : (
         <img
           src={activeSrc}
+          srcSet={activeSrcSet}
+          sizes={activeSrcSet ? resolvedSizes : props.sizes}
           alt={alt || "Architectural Interior"}
           referrerPolicy="no-referrer"
-          decoding="async"
-          loading={priority ? "eager" : "lazy"}
+          decoding={priority ? "sync" : "async"}
+          loading={priority || eager ? "eager" : "lazy"}
           fetchPriority={priority ? "high" : "auto"}
           draggable={false}
           onContextMenu={(e) => e.preventDefault()}
@@ -279,8 +295,8 @@ export function DriveImage({
           onLoad={handleLoad}
           onError={handleError}
           className={cn(
-            "transition-opacity duration-300 ease-out select-none",
-            status === "loaded" ? "opacity-100" : "opacity-0",
+            "transition-opacity duration-700 ease-out select-none",
+            priority || status === "loaded" ? "opacity-100" : "opacity-0",
             className,
           )}
           {...props}

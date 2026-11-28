@@ -6,8 +6,6 @@ import {
   type MaterialItem,
 } from "../services/public.service";
 import {
-  GOOGLE_DRIVE_PHOTOS,
-  getPaginatedGoogleDrivePhotos,
   type GoogleDrivePhoto,
   type PaginatedPhotosResult,
   type PhotoFilterParams,

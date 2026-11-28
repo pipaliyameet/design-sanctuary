@@ -133,12 +133,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
             ? `${appCss}?direct`
             : appCss,
       },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400;1,600&family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..400&family=Archivo:wght@300;400;500;600&display=swap",
-      },
+      { rel: "preconnect", href: "https://lh3.googleusercontent.com", crossOrigin: "anonymous" },
+      { rel: "dns-prefetch", href: "https://lh3.googleusercontent.com" },
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
     ],
   }),

@@ -72,14 +72,14 @@ export function HomePhotoVault() {
       }
       return null;
     },
-    staleTime: 5_000,
-    refetchOnMount: "always",
+    staleTime: 1000 * 60 * 5,
+    refetchOnMount: false,
   });
 
   const { data: categoriesData } = useQuery({
     queryKey: ["media", "categories"],
     queryFn: () => mediaService.listCategories(),
-    staleTime: 10_000,
+    staleTime: 1000 * 60 * 10,
   });
 
   const categoryTabs = useMemo(() => {

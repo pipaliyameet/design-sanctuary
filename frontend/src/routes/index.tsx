@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState, useMemo, useRef, useEffect } from "react";
+import { useState, useMemo, useRef, useEffect, lazy, Suspense } from "react";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
@@ -52,17 +52,23 @@ import {
 } from "@/lib/homepage-content";
 import { PublicShell } from "@/components/site/PublicShell";
 import { DriveImage } from "@/components/site/DriveImage";
-import { PhotoLightboxModal } from "@/components/site/PhotoLightboxModal";
-import { ArchitecturalFilmsSection } from "@/components/site/ArchitecturalFilmsSection";
-import { useCmsLiveSync } from "@/lib/cms-live-sync";
 import { cn } from "@/lib/utils";
+
+const PhotoLightboxModal = lazy(() =>
+  import("@/components/site/PhotoLightboxModal").then((m) => ({ default: m.PhotoLightboxModal }))
+);
+const ArchitecturalFilmsSection = lazy(() =>
+  import("@/components/site/ArchitecturalFilmsSection").then((m) => ({
+    default: m.ArchitecturalFilmsSection,
+  }))
+);
 
 const homeQuery = queryOptions({
   queryKey: ["home-content"],
   queryFn: () => getHomeContent(),
-  staleTime: 0,
-  refetchOnMount: "always",
-  refetchOnWindowFocus: true,
+  staleTime: 1000 * 60 * 5,
+  refetchOnMount: false,
+  refetchOnWindowFocus: false,
   refetchInterval: false,
 });
 
@@ -96,7 +102,6 @@ export const Route = createFileRoute("/")({
 });
 
 export function HomePage() {
-  useCmsLiveSync();
   const { data: rawData } = useQuery(homeQuery);
   const data = rawData || {
     heroTitle: "Introducing India's first",
@@ -285,41 +290,48 @@ export function HomePage() {
         onMouseLeave={() => setHeroPaused(false)}
         className="group/hero relative isolate w-full aspect-[4/5] min-h-[460px] max-h-[580px] sm:aspect-[16/10] lg:h-[calc(100vh-140px)] lg:min-h-[540px] lg:max-h-[740px] overflow-hidden flex flex-col justify-end pt-4 pb-5 sm:pb-8 select-none"
       >
-        {/* Background Images with Smooth Crossfade */}
-        {heroSlides.map((slide, idx) => (
-          <div
-            key={slide.id}
-            className={cn(
-              "absolute inset-0 size-full transition-opacity duration-1000 ease-in-out",
-              currentSlide === idx ? "opacity-100 z-0" : "opacity-0 -z-10 pointer-events-none"
-            )}
-          >
-            <DriveImage
-              src={slide.image}
-              alt={slide.titleHighlight}
-              className="size-full object-cover brightness-[0.92] contrast-[1.03]"
-              wrapperClassName="size-full cursor-pointer"
-              onOpenZoom={() =>
-                setActiveLightboxPhoto({
-                  id: slide.id,
-                  index: idx,
-                  fileName: `${slide.titleHighlight}.jpg`,
-                  title: slide.titleLine1,
-                  caption: slide.subtitle,
-                  url: slide.image,
-                  thumbnailUrl: slide.image,
-                  driveViewUrl: slide.image,
-                  category: "Living",
-                  tags: ["Hero"],
-                  projectId: "",
-                  projectTitle: "Right Angle Design Studio",
-                  projectCode: "RADS",
-                  location: "Jetpur / Rajkot",
-                })
-              }
-            />
-          </div>
-        ))}
+        {/* Background Images with Smooth Crossfade (only mount active/visited slides to avoid competing with LCP) */}
+        {heroSlides.map((slide, idx) => {
+          if (idx !== 0 && idx !== currentSlide && idx !== (currentSlide + 1) % heroSlides.length) {
+            return null;
+          }
+          return (
+            <div
+              key={slide.id}
+              className={cn(
+                "absolute inset-0 size-full transition-opacity duration-1000 ease-in-out",
+                currentSlide === idx ? "opacity-100 z-0" : "opacity-0 -z-10 pointer-events-none"
+              )}
+            >
+              <DriveImage
+                src={slide.image}
+                alt={slide.titleHighlight}
+                priority={idx === 0}
+                sizes="100vw"
+                className="size-full object-cover brightness-[0.92] contrast-[1.03]"
+                wrapperClassName="size-full cursor-pointer"
+                onOpenZoom={() =>
+                  setActiveLightboxPhoto({
+                    id: slide.id,
+                    index: idx,
+                    fileName: `${slide.titleHighlight}.jpg`,
+                    title: slide.titleLine1,
+                    caption: slide.subtitle,
+                    url: slide.image,
+                    thumbnailUrl: slide.image,
+                    driveViewUrl: slide.image,
+                    category: "Living",
+                    tags: ["Hero"],
+                    projectId: "",
+                    projectTitle: "Right Angle Design Studio",
+                    projectCode: "RADS",
+                    location: "Jetpur / Rajkot",
+                  })
+                }
+              />
+            </div>
+          );
+        })}
 
         {/* Livspace Style Corner Badges on Hero */}
         <div className="absolute top-3 sm:top-5 left-3 sm:left-6 z-20 flex flex-col gap-1.5 pointer-events-none">
@@ -1177,13 +1189,17 @@ export function HomePage() {
       </section>
 
       {/* Lightbox Modal for Fullscreen Photo Exploration */}
-      <PhotoLightboxModal
-        photo={activeLightboxPhoto}
-        photosList={[]}
-        isOpen={!!activeLightboxPhoto}
-        onClose={() => setActiveLightboxPhoto(null)}
-        onSelectPhoto={(photo) => setActiveLightboxPhoto(photo)}
-      />
+      {activeLightboxPhoto && (
+        <Suspense fallback={null}>
+          <PhotoLightboxModal
+            photo={activeLightboxPhoto}
+            photosList={[]}
+            isOpen={!!activeLightboxPhoto}
+            onClose={() => setActiveLightboxPhoto(null)}
+            onSelectPhoto={(photo) => setActiveLightboxPhoto(photo)}
+          />
+        </Suspense>
+      )}
     </PublicShell>
   );
 }

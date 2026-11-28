@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Search,
@@ -19,6 +19,7 @@ import {
   ArrowRight,
   Eye,
   FolderOpen,
+  Loader2,
 } from "lucide-react";
 import { PublicShell } from "@/components/site/PublicShell";
 import {
@@ -75,7 +76,7 @@ function GalleryPage() {
   const { data: categoriesData } = useQuery({
     queryKey: ["media", "categories"],
     queryFn: () => mediaService.listCategories(),
-    staleTime: 1000 * 10,
+    staleTime: 1000 * 60 * 10,
   });
 
   const galleryCategoryTabs = useMemo(() => {
@@ -92,11 +93,11 @@ function GalleryPage() {
   }, [categoriesData]);
 
   // Server data fetching
-  const { data: serverGallery } = useQuery({
+  const { data: serverGallery, isFetching: isGalleryFetching } = useQuery({
     queryKey: ["public-gallery", { category, tag: selectedTag, search, page, limit, sortBy }],
     queryFn: () => getPublicGalleryPhotos({ category, tag: selectedTag, search, page, limit, sortBy }),
-    staleTime: 1000 * 10,
-    refetchOnMount: "always",
+    staleTime: 1000 * 60 * 2,
+    refetchOnMount: false,
   });
 
   // Compute pagination (uses server data when available, otherwise local paginator only if server is still loading)
@@ -113,6 +114,35 @@ function GalleryPage() {
       sortBy,
     });
   }, [serverGallery, category, selectedTag, search, page, limit, sortBy]);
+
+  // Track loaded photos for the current page so we show only a clean loading symbol until all are ready
+  const [settledIds, setSettledIds] = useState<Set<string>>(() => new Set());
+  const [loadTimedOut, setLoadTimedOut] = useState(false);
+  const imageItemsCount = useMemo(
+    () => paginated.items.filter((p) => !isVideoMedia(p)).length,
+    [paginated.items],
+  );
+
+  useEffect(() => {
+    setSettledIds(new Set());
+    setLoadTimedOut(false);
+    const timer = setTimeout(() => setLoadTimedOut(true), 6000);
+    return () => clearTimeout(timer);
+  }, [paginated.items]);
+
+  const handlePhotoStatus = useCallback((id: string, status: "loading" | "loaded" | "error") => {
+    if (status === "loaded" || status === "error") {
+      setSettledIds((prev) => {
+        if (prev.has(id)) return prev;
+        const next = new Set(prev);
+        next.add(id);
+        return next;
+      });
+    }
+  }, []);
+
+  const isPhotosLoading =
+    isGalleryFetching || (!loadTimedOut && imageItemsCount > 0 && settledIds.size < imageItemsCount);
 
   // Lightbox keyboard navigation & body scroll lock
   useEffect(() => {
@@ -273,8 +303,21 @@ function GalleryPage() {
         </div>
 
         {/* PHOTO GALLERY CONTENT */}
+        {isPhotosLoading && paginated.items.length > 0 && (
+          <div className="flex min-h-[340px] w-full items-center justify-center" aria-live="polite" aria-label="Loading gallery">
+            <Loader2 className="size-9 animate-spin text-accent" />
+          </div>
+        )}
+
         {paginated.items.length > 0 ? (
-          <div className="mt-8">
+          <div
+            className={cn(
+              "mt-8 transition-all duration-1000 ease-out",
+              isPhotosLoading
+                ? "opacity-0 translate-y-3 h-0 overflow-hidden pointer-events-none m-0"
+                : "opacity-100 translate-y-0",
+            )}
+          >
             {/* Masonry / Grid Modes */}
             {layout === "masonry" && (
               <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-6 space-y-6">
@@ -282,6 +325,7 @@ function GalleryPage() {
                   <PhotoCardItem
                     key={photo.id}
                     photo={photo}
+                    onStatusChange={(s) => handlePhotoStatus(photo.id, s)}
                     onOpenLightbox={() => setLightboxPhoto(photo)}
                   />
                 ))}
@@ -295,6 +339,7 @@ function GalleryPage() {
                     key={photo.id}
                     photo={photo}
                     aspectRatio="aspect-[4/3]"
+                    onStatusChange={(s) => handlePhotoStatus(photo.id, s)}
                     onOpenLightbox={() => setLightboxPhoto(photo)}
                   />
                 ))}
@@ -309,6 +354,7 @@ function GalleryPage() {
                     photo={photo}
                     aspectRatio="aspect-[16/10]"
                     isCinematic
+                    onStatusChange={(s) => handlePhotoStatus(photo.id, s)}
                     onOpenLightbox={() => setLightboxPhoto(photo)}
                   />
                 ))}
@@ -634,11 +680,13 @@ function PhotoCardItem({
   photo,
   aspectRatio,
   isCinematic = false,
+  onStatusChange,
   onOpenLightbox,
 }: {
   photo: GoogleDrivePhoto;
   aspectRatio?: string;
   isCinematic?: boolean;
+  onStatusChange?: (status: "loading" | "loaded" | "error") => void;
   onOpenLightbox: () => void;
 }) {
   return (
@@ -655,10 +703,12 @@ function PhotoCardItem({
           <DriveVideoThumbnail media={photo} />
         ) : (
           <DriveImage
+            eager
             src={photo.url || photo.thumbnailUrl}
             driveId={photo.id}
             fallbackUrls={[photo.thumbnailUrl, photo.driveViewUrl]}
             alt={photo.title}
+            onStatusChange={onStatusChange}
             className={cn(
               "w-full transition-transform duration-700 ease-out group-hover:scale-105",
               aspectRatio ? "size-full object-cover" : "w-full h-auto block",
