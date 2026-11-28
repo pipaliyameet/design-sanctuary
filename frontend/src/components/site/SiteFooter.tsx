@@ -8,10 +8,10 @@ export function SiteFooter() {
 
   return (
     <footer className="border-t border-border bg-card/60 text-foreground transition-colors">
-      <div className="mx-auto max-w-[1720px] px-4 sm:px-8 lg:px-12 xl:px-16 py-12 sm:py-20">
-        <div className="grid gap-10 sm:gap-12 lg:grid-cols-12 items-start">
+      <div className="mx-auto max-w-[1720px] px-4 sm:px-8 lg:px-12 xl:px-16 py-7 sm:py-10">
+        <div className="grid gap-7 sm:gap-8 lg:grid-cols-12 items-start">
           {/* Studio Brand & Bio */}
-          <div className="lg:col-span-5 space-y-4">
+          <div className="lg:col-span-4 space-y-2.5">
             <Link to="/" className="inline-block">
               <BrandLogo variant="horizontal" size="md" />
             </Link>
@@ -23,7 +23,7 @@ export function SiteFooter() {
               Jetpur · Rajkot · Ahmedabad
             </p>
 
-            <div className="flex items-center gap-3 pt-2">
+            <div className="flex items-center gap-2.5 pt-1">
               <a
                 href={STUDIO_DETAILS.facebookUrl || "https://www.facebook.com/rightangle919"}
                 target="_blank"
@@ -62,9 +62,9 @@ export function SiteFooter() {
           </div>
 
           {/* Clean Primary Navigation */}
-          <div className="lg:col-span-3">
+          <div className="lg:col-span-2">
             <p className="eyebrow text-foreground/80">Navigation</p>
-            <ul className="mt-4 space-y-2.5 text-xs uppercase tracking-[0.16em]">
+            <ul className="mt-2.5 space-y-2 text-xs uppercase tracking-[0.16em]">
               <li>
                 <Link to="/" className="text-muted-foreground hover:text-accent transition-colors">
                   Home Page
@@ -89,10 +89,10 @@ export function SiteFooter() {
           </div>
 
           {/* Studios & Consultation */}
-          <div className="lg:col-span-4 space-y-6 text-sm">
+          <div className="lg:col-span-6 space-y-3 text-sm">
             <div>
               <p className="eyebrow text-foreground/80">Studios</p>
-              <div className="mt-3 space-y-4 text-xs leading-relaxed text-muted-foreground">
+              <div className="mt-2.5 grid gap-3 sm:grid-cols-2 text-xs leading-relaxed text-muted-foreground">
                 <div>
                   <div className="flex items-center gap-1.5">
                     <p className="font-semibold text-foreground">Jetpur Studio (HQ)</p>
@@ -133,7 +133,7 @@ export function SiteFooter() {
                     📞 {STUDIO_DETAILS.phone}
                   </a>
                 </div>
-                <div>
+                <div className="sm:col-span-2">
                   <div className="flex items-center gap-1.5">
                     <p className="font-semibold text-foreground">Ahmedabad</p>
                     <span className="text-[9px] font-mono uppercase px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold">Site Bookings Only</span>
@@ -159,7 +159,7 @@ export function SiteFooter() {
         </div>
 
         {/* Bottom Bar */}
-        <div className="mt-14 flex flex-wrap items-center justify-between gap-4 border-t border-border/70 pt-6 text-xs text-muted-foreground">
+        <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4 text-xs text-muted-foreground">
           <p>© {currentYear} Right Angle Design Studio. All rights reserved.</p>
           <div className="flex items-center gap-6">
             <span className="text-muted-foreground/80">Interior Architecture & Design Practice</span>
