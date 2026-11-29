@@ -302,23 +302,28 @@ function GalleryPage() {
           </div>
         </div>
 
-        {/* PHOTO GALLERY CONTENT */}
-        {isPhotosLoading && paginated.items.length > 0 && (
-          <div className="flex min-h-[340px] w-full items-center justify-center" aria-live="polite" aria-label="Loading gallery">
-            <Loader2 className="size-9 animate-spin text-accent" />
-          </div>
-        )}
+        {/* PHOTO GALLERY CONTENT (Reserved min-height prevents CLS when spinner swaps to gallery) */}
+        <div className="relative mt-8 min-h-[640px]">
+          {isPhotosLoading && paginated.items.length > 0 && (
+            <div
+              className="absolute inset-x-0 top-24 z-10 flex items-center justify-center"
+              aria-live="polite"
+              aria-label="Loading gallery"
+            >
+              <Loader2 className="size-9 animate-spin text-accent" />
+            </div>
+          )}
 
-        {paginated.items.length > 0 ? (
-          <div
-            className={cn(
-              "mt-8 transition-all duration-1000 ease-out",
-              isPhotosLoading
-                ? "opacity-0 translate-y-3 h-0 overflow-hidden pointer-events-none m-0"
-                : "opacity-100 translate-y-0",
-            )}
-          >
-            {/* Masonry / Grid Modes */}
+          {paginated.items.length > 0 ? (
+            <div
+              className={cn(
+                "transition-opacity duration-1000 ease-out",
+                isPhotosLoading
+                  ? "opacity-0 pointer-events-none select-none"
+                  : "opacity-100",
+              )}
+            >
+              {/* Masonry / Grid Modes */}
             {layout === "masonry" && (
               <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-6 space-y-6">
                 {paginated.items.map((photo) => (
@@ -360,27 +365,28 @@ function GalleryPage() {
                 ))}
               </div>
             )}
-          </div>
-        ) : (
-          <div className="mt-12 rounded border border-dashed border-border py-20 text-center bg-card/30">
-            <p className="font-display text-xl text-foreground font-light">No photographs matched your criteria.</p>
-            <p className="mt-2 text-xs text-muted-foreground">
-              Try adjusting your search query, selecting a different category, or resetting all filters.
-            </p>
-            <button
-              onClick={() => {
-                setCategory("All");
-                setSelectedTag("All");
-                setSearch("");
-                setSortBy("default");
-                setLimit(24);
-              }}
-              className="mt-6 rounded border border-foreground/30 px-5 py-2 text-xs uppercase tracking-widest text-foreground hover:bg-foreground hover:text-background transition-colors"
-            >
-              Reset Filters
-            </button>
-          </div>
-        )}
+            </div>
+          ) : (
+            <div className="rounded border border-dashed border-border py-20 text-center bg-card/30">
+              <p className="font-display text-xl text-foreground font-light">No photographs matched your criteria.</p>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Try adjusting your search query, selecting a different category, or resetting all filters.
+              </p>
+              <button
+                onClick={() => {
+                  setCategory("All");
+                  setSelectedTag("All");
+                  setSearch("");
+                  setSortBy("default");
+                  setLimit(24);
+                }}
+                className="mt-6 rounded border border-foreground/30 px-5 py-2 text-xs uppercase tracking-widest text-foreground hover:bg-foreground hover:text-background transition-colors"
+              >
+                Reset Filters
+              </button>
+            </div>
+          )}
+        </div>
 
         {/* PAGINATION CONTROLS */}
         {paginated.totalPages > 1 && (
