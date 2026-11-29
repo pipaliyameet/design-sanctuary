@@ -41,8 +41,6 @@ export interface NavItem {
 export const PRIMARY_STUDIO_NAV: NavItem[] = [
   { to: "/studio/website", label: "Customer Homepage", icon: Globe, badge: "Live" },
   { to: "/studio/services", label: "Services Control", icon: Sparkles, badge: "Live" },
-  { to: "/studio/inquiries", label: "Client Inquiries", icon: Inbox, badge: "Live" },
-  { to: "/studio/clients", label: "Client Logins", icon: Users, badge: "Active" },
   { to: "/studio/media", label: "Drive Media Vault", icon: ImageIcon, badge: "Live" },
   { to: "/studio/settings", label: "Studio Settings", icon: Settings },
 ];

@@ -451,7 +451,7 @@ function CustomerHomepageControllerPage() {
                           setMediaTarget({ type: "hero", index: idx });
                           setMediaPickerOpen(true);
                         }}
-                        className="h-7 text-xs gap-1 text-muted-foreground hover:text-foreground cursor-pointer px-2"
+                        className="h-7 text-xs gap-1 text-muted-foreground hover:bg-accent/15 hover:text-accent border border-transparent hover:border-accent/30 transition-colors cursor-pointer px-2"
                       >
                         <ImageIcon className="size-3 text-accent" />
                         <span>Drive Photo</span>
@@ -530,7 +530,7 @@ function CustomerHomepageControllerPage() {
                           setMediaTarget({ type: "offering", index: idx });
                           setMediaPickerOpen(true);
                         }}
-                        className="h-7 text-xs gap-1 text-muted-foreground hover:text-foreground cursor-pointer px-2"
+                        className="h-7 text-xs gap-1 text-muted-foreground hover:bg-accent/15 hover:text-accent border border-transparent hover:border-accent/30 transition-colors cursor-pointer px-2"
                       >
                         <ImageIcon className="size-3 text-accent" />
                         <span>Drive Photo</span>
@@ -673,7 +673,7 @@ function CustomerHomepageControllerPage() {
                             setMediaTarget({ type: "designIdea", roomKey });
                             setMediaPickerOpen(true);
                           }}
-                          className="h-7 text-xs gap-1 text-muted-foreground hover:text-foreground cursor-pointer px-2"
+                          className="h-7 text-xs gap-1 text-muted-foreground hover:bg-accent/15 hover:text-accent border border-transparent hover:border-accent/30 transition-colors cursor-pointer px-2"
                         >
                           <ImageIcon className="size-3 text-accent" />
                           <span>Drive Photo</span>
@@ -750,7 +750,7 @@ function CustomerHomepageControllerPage() {
                           setMediaTarget({ type: "delivered", index: idx });
                           setMediaPickerOpen(true);
                         }}
-                        className="h-7 text-xs gap-1 text-muted-foreground hover:text-foreground cursor-pointer px-2"
+                        className="h-7 text-xs gap-1 text-muted-foreground hover:bg-accent/15 hover:text-accent border border-transparent hover:border-accent/30 transition-colors cursor-pointer px-2"
                       >
                         <ImageIcon className="size-3 text-accent" />
                         <span>Drive Photo</span>
@@ -936,7 +936,7 @@ function CustomerHomepageControllerPage() {
                           setMediaTarget({ type: "article", index: idx });
                           setMediaPickerOpen(true);
                         }}
-                        className="h-7 text-xs gap-1 text-muted-foreground hover:text-foreground cursor-pointer px-2"
+                        className="h-7 text-xs gap-1 text-muted-foreground hover:bg-accent/15 hover:text-accent border border-transparent hover:border-accent/30 transition-colors cursor-pointer px-2"
                       >
                         <ImageIcon className="size-3 text-accent" />
                         <span>Drive Photo</span>
