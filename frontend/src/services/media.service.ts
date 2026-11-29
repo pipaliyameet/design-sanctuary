@@ -38,6 +38,7 @@ export interface UploadQueueFileItem {
   status: UploadFileStatus;
   error?: string;
   driveFileId?: string;
+  targetFolderId?: string;
   sessionUrl?: string;
 }
 
@@ -48,6 +49,8 @@ export interface UploadBatchProgress {
   failedFiles: number;
   pendingFiles: number;
   activeFiles: number;
+  uploadingFiles: number;
+  processingFiles: number;
   pausedFiles: number;
   cancelledFiles: number;
   totalBytes: number;
@@ -287,6 +290,7 @@ export const mediaService = {
         progress: prev?.driveFileId ? 95 : 0,
         status: "pending",
         driveFileId: prev?.driveFileId,
+        targetFolderId: prev?.targetFolderId,
         sessionUrl: prev?.sessionUrl,
       };
     });
@@ -303,6 +307,8 @@ export const mediaService = {
       let failedFiles = 0;
       let pendingFiles = 0;
       let activeFiles = 0;
+      let uploadingFiles = 0;
+      let processingFiles = 0;
       let pausedFiles = 0;
       let cancelledFiles = 0;
       let uploadedBytes = 0;
@@ -320,13 +326,17 @@ export const mediaService = {
         } else if (item.status === "paused") {
           pausedFiles++;
           uploadedBytes += item.uploadedBytes;
+        } else if (item.status === "processing") {
+          activeFiles++;
+          processingFiles++;
+          uploadedBytes += item.uploadedBytes;
         } else if (
           item.status === "preparing" ||
           item.status === "uploading" ||
-          item.status === "retrying" ||
-          item.status === "processing"
+          item.status === "retrying"
         ) {
           activeFiles++;
+          uploadingFiles++;
           uploadedBytes += item.uploadedBytes;
         } else {
           pendingFiles++;
@@ -345,6 +355,8 @@ export const mediaService = {
         failedFiles,
         pendingFiles,
         activeFiles,
+        uploadingFiles,
+        processingFiles,
         pausedFiles,
         cancelledFiles,
         totalBytes,
@@ -425,6 +437,7 @@ export const mediaService = {
               });
               sessionUrl = sessionRes.sessionUrl;
               item.sessionUrl = sessionUrl;
+              item.targetFolderId = sessionRes.targetFolderId;
             } else {
               // Query last confirmed byte offset before resuming
               try {
@@ -437,7 +450,7 @@ export const mediaService = {
                 if (statusRes.completed && statusRes.fileId) {
                   item.driveFileId = statusRes.fileId;
                 } else if (statusRes.expired) {
-                  const fresh = await api.post<{ sessionUrl: string }>("/media/resumable-session", {
+                  const fresh = await api.post<{ sessionUrl: string; targetFolderId?: string }>("/media/resumable-session", {
                     fileName: file.name,
                     mimeType: file.type || "image/jpeg",
                     fileSize: file.size,
@@ -446,6 +459,7 @@ export const mediaService = {
                   });
                   sessionUrl = fresh.sessionUrl;
                   item.sessionUrl = sessionUrl;
+                  if (fresh.targetFolderId) item.targetFolderId = fresh.targetFolderId;
                   offset = 0;
                 } else {
                   offset = statusRes.uploadedBytes || 0;
@@ -569,6 +583,7 @@ export const mediaService = {
             try {
               savedItem = await api.post<MediaItem>("/media/resumable-complete", {
                 driveFileId: item.driveFileId,
+                driveFolderId: item.targetFolderId,
                 fileName: file.name,
                 mimeType: file.type || "image/jpeg",
                 size: file.size,

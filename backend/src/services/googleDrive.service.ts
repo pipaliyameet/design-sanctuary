@@ -743,10 +743,12 @@ export async function queryResumableUploadStatus(
 
 /**
  * Sets public read permissions (when visible) and retrieves Drive file links.
+ * Skips redundant files.get round-trip when knownFolderId is already provided.
  */
 export async function finalizeDriveFilePermissions(
   fileId: string,
   isPublic: boolean,
+  knownFolderId?: string,
 ): Promise<{
   fileId: string;
   driveFolderId?: string;
@@ -754,40 +756,75 @@ export async function finalizeDriveFilePermissions(
   thumbnailUrl: string;
   webViewLink?: string | null;
   webContentLink?: string | null;
+  timings: {
+    drivePermMs: number;
+    driveMetaMs: number;
+  };
 }> {
   const drive = getGoogleDriveClient();
-  if (drive && isPublic) {
+  let drivePermMs = 0;
+  let driveMetaMs = 0;
+  let meta: any = {};
+
+  const withTimeout = <T>(promise: Promise<T>, ms: number, label: string): Promise<T> =>
+    Promise.race([
+      promise,
+      new Promise<T>((_, reject) =>
+        setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms),
+      ),
+    ]);
+
+  const permPromise = (async () => {
+    if (!drive || !isPublic) return;
+    const t0 = Date.now();
     try {
-      await drive.permissions.create({
-        fileId,
-        requestBody: { role: "reader", type: "anyone" },
-        supportsAllDrives: true,
-      });
+      await withTimeout(
+        drive.permissions.create({
+          fileId,
+          requestBody: { role: "reader", type: "anyone" },
+          supportsAllDrives: true,
+        }),
+        8000,
+        "drive.permissions.create",
+      );
     } catch (permErr: any) {
       console.warn(`[Google Drive] Permission note for ${fileId}:`, permErr?.message);
+    } finally {
+      drivePermMs = Date.now() - t0;
     }
-  }
+  })();
 
-  let meta: any = {};
-  if (drive) {
+  const metaPromise = (async () => {
+    // Skip redundant files.get round-trip when knownFolderId is already available
+    if (!drive || knownFolderId) return;
+    const t0 = Date.now();
     try {
-      const res = await drive.files.get({
-        fileId,
-        fields: "id, name, parents, webViewLink, webContentLink",
-        supportsAllDrives: true,
-      });
+      const res = await withTimeout(
+        drive.files.get({
+          fileId,
+          fields: "id, name, parents, webViewLink, webContentLink",
+          supportsAllDrives: true,
+        }),
+        8000,
+        "drive.files.get",
+      );
       meta = res.data || {};
     } catch {
       // non-fatal
+    } finally {
+      driveMetaMs = Date.now() - t0;
     }
-  }
+  })();
+
+  await Promise.all([permPromise, metaPromise]);
 
   return {
     fileId,
-    driveFolderId: Array.isArray(meta.parents) ? meta.parents[0] : undefined,
+    driveFolderId: knownFolderId || (Array.isArray(meta.parents) ? meta.parents[0] : undefined),
     directUrl: buildDriveDirectUrl(fileId),
     thumbnailUrl: buildDriveThumbnailUrl(fileId),
     webViewLink: meta.webViewLink || `https://drive.google.com/file/d/${fileId}/view`,
     webContentLink: meta.webContentLink || `https://drive.google.com/uc?id=${fileId}&export=download`,
+    timings: { drivePermMs, driveMetaMs },
   };
 }

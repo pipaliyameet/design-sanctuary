@@ -1424,8 +1424,10 @@ export function MediaLibraryPage() {
                                   {fileStatus === "retrying"
                                     ? "Retry"
                                     : fileStatus === "processing"
-                                      ? "Save"
-                                      : `${filePct}%`}
+                                      ? "Saving"
+                                      : fileStatus === "preparing"
+                                        ? "Prep"
+                                        : `${filePct}%`}
                                 </span>
                               </div>
                             )}
@@ -1539,7 +1541,9 @@ export function MediaLibraryPage() {
                         {uploadDevicePhotosMutation.isPending
                           ? isUploadPaused
                             ? "Upload paused"
-                            : "Uploading directly to Google Drive…"
+                            : uploadProgress.processingFiles > 0 && uploadProgress.uploadingFiles === 0
+                              ? "Saving details…"
+                              : "Uploading directly to Google Drive…"
                           : uploadProgress.failedFiles > 0
                             ? `${uploadProgress.savedFiles} saved, ${uploadProgress.failedFiles} failed`
                             : "All photos uploaded"}

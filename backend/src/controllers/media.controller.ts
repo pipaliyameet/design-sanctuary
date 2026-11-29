@@ -1509,6 +1509,8 @@ export async function serveLocalMedia(req: Request, res: Response) {
  * Step A: Initiate Google Drive Resumable Upload Session (Admin only)
  */
 export async function initResumableUploadHandler(req: Request, res: Response, next: NextFunction) {
+  const opId = crypto.randomUUID().slice(0, 8);
+  const tStart = Date.now();
   try {
     const { fileName, mimeType, fileSize, projectTitle, visibility = "website" } = req.body || {};
 
@@ -1548,6 +1550,7 @@ export async function initResumableUploadHandler(req: Request, res: Response, ne
 
     const originHeader = typeof req.headers.origin === "string" ? req.headers.origin : env.FRONTEND_URL;
 
+    const tDrive = Date.now();
     const session = await createResumableUploadSession({
       fileName: cleanFileName,
       mimeType: resolvedMime,
@@ -1556,6 +1559,19 @@ export async function initResumableUploadHandler(req: Request, res: Response, ne
       mediaType,
       origin: originHeader,
     });
+    const driveSessionMs = Date.now() - tDrive;
+
+    console.info(
+      JSON.stringify({
+        event: "UPLOAD_TIMING",
+        opId,
+        stage: "resumable-session",
+        mediaType,
+        fileSize: sizeNum,
+        driveSessionMs,
+        totalMs: Date.now() - tStart,
+      }),
+    );
 
     return sendSuccess(res, {
       sessionUrl: session.sessionUrl,
@@ -1565,6 +1581,15 @@ export async function initResumableUploadHandler(req: Request, res: Response, ne
       isPublic: visibility === "website" || visibility === "client_only",
     });
   } catch (err: any) {
+    console.warn(
+      JSON.stringify({
+        event: "UPLOAD_TIMING_ERROR",
+        opId,
+        stage: "resumable-session",
+        totalMs: Date.now() - tStart,
+        message: err?.message,
+      }),
+    );
     const msg = err?.message || "Failed to initialize Google Drive upload session.";
     if (msg.includes("quota") || msg.includes("storageQuotaExceeded")) {
       return sendError(res, "Google Drive quota exceeded.", 507, "DRIVE_QUOTA_EXCEEDED");
@@ -1580,6 +1605,8 @@ export async function initResumableUploadHandler(req: Request, res: Response, ne
  * Step B helper: Query last confirmed byte offset from Google Drive resumable session
  */
 export async function resumableUploadStatusHandler(req: Request, res: Response, next: NextFunction) {
+  const opId = crypto.randomUUID().slice(0, 8);
+  const tStart = Date.now();
   try {
     const { sessionUrl, totalSize } = req.body || {};
     if (!sessionUrl || typeof sessionUrl !== "string") {
@@ -1591,6 +1618,17 @@ export async function resumableUploadStatusHandler(req: Request, res: Response, 
     }
 
     const status = await queryResumableUploadStatus(sessionUrl, totalNum);
+    console.info(
+      JSON.stringify({
+        event: "UPLOAD_TIMING",
+        opId,
+        stage: "resumable-status",
+        completed: status.completed,
+        expired: status.expired,
+        uploadedBytes: status.uploadedBytes,
+        totalMs: Date.now() - tStart,
+      }),
+    );
     return sendSuccess(res, status);
   } catch (err) {
     next(err);
@@ -1601,9 +1639,12 @@ export async function resumableUploadStatusHandler(req: Request, res: Response, 
  * Step D: Idempotent finalization — set Drive permissions and save MongoDB metadata
  */
 export async function completeResumableUploadHandler(req: Request, res: Response, next: NextFunction) {
+  const opId = crypto.randomUUID().slice(0, 8);
+  const tStart = Date.now();
   try {
     const {
       driveFileId,
+      driveFolderId,
       fileName,
       mimeType,
       size,
@@ -1627,11 +1668,27 @@ export async function completeResumableUploadHandler(req: Request, res: Response
     }
 
     const cleanId = driveFileId.trim();
+    const cleanFolderId =
+      typeof driveFolderId === "string" && driveFolderId.trim() ? driveFolderId.trim() : undefined;
+
+    const tDbGet = Date.now();
     const mediaCol = await getCollection<MediaDoc>("media");
+    const existing = await mediaCol.findOne({ driveFileId: cleanId });
+    const dbCheckMs = Date.now() - tDbGet;
 
     // Idempotency guard: never create duplicate MongoDB records for the same Drive file
-    const existing = await mediaCol.findOne({ driveFileId: cleanId });
     if (existing) {
+      console.info(
+        JSON.stringify({
+          event: "UPLOAD_TIMING",
+          opId,
+          stage: "resumable-complete",
+          driveFileId: cleanId,
+          idempotentHit: true,
+          dbCheckMs,
+          totalMs: Date.now() - tStart,
+        }),
+      );
       return sendSuccess(
         res,
         {
@@ -1650,7 +1707,7 @@ export async function completeResumableUploadHandler(req: Request, res: Response
     const mediaType: "image" | "video" = isVideo ? "video" : "image";
     const isPublic = visibility === "website" || visibility === "client_only";
 
-    const driveMeta = await finalizeDriveFilePermissions(cleanId, isPublic);
+    const driveMeta = await finalizeDriveFilePermissions(cleanId, isPublic, cleanFolderId);
 
     const parsedTags = Array.isArray(tags)
       ? tags
@@ -1693,17 +1750,61 @@ export async function completeResumableUploadHandler(req: Request, res: Response
       updatedAt: now,
     };
 
-    const insertRes = await mediaCol.insertOne(mediaDoc);
-    const created = {
-      ...mediaDoc,
-      _id: String(insertRes.insertedId),
-      id: String(insertRes.insertedId),
-    };
+    const tInsert = Date.now();
+    let created: any;
+    try {
+      const insertRes = await mediaCol.insertOne(mediaDoc);
+      created = {
+        ...mediaDoc,
+        _id: String(insertRes.insertedId),
+        id: String(insertRes.insertedId),
+      };
+    } catch (insertErr: any) {
+      if (insertErr?.code === 11000) {
+        const dup = await mediaCol.findOne({ driveFileId: cleanId });
+        if (dup) {
+          created = { ...dup, _id: String(dup._id), id: String(dup._id) };
+        } else {
+          throw insertErr;
+        }
+      } else {
+        throw insertErr;
+      }
+    }
+    const dbInsertMs = Date.now() - tInsert;
 
+    const tCache = Date.now();
     invalidatePublicCache();
+    const cacheMs = Date.now() - tCache;
+
+    console.info(
+      JSON.stringify({
+        event: "UPLOAD_TIMING",
+        opId,
+        stage: "resumable-complete",
+        driveFileId: cleanId,
+        idempotentHit: false,
+        skippedDriveMeta: Boolean(cleanFolderId),
+        dbCheckMs,
+        drivePermMs: driveMeta.timings.drivePermMs,
+        driveMetaMs: driveMeta.timings.driveMetaMs,
+        dbInsertMs,
+        cacheMs,
+        totalMs: Date.now() - tStart,
+      }),
+    );
 
     return sendSuccess(res, created, "Uploaded to Google Drive and saved to MongoDB.", 201);
-  } catch (err) {
+  } catch (err: any) {
+    console.warn(
+      JSON.stringify({
+        event: "UPLOAD_TIMING_ERROR",
+        opId,
+        stage: "resumable-complete",
+        totalMs: Date.now() - tStart,
+        message: err?.message,
+      }),
+    );
     next(err);
   }
 }
