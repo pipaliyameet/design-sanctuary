@@ -2,7 +2,6 @@ import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  Menu,
   X,
   MapPin,
   Heart,
@@ -392,24 +391,10 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
       </div>
 
       {/* =======================================================================
-          MOBILE HEADER ROW (Livspace Reference: Menu+Search | Logo | Heart+Bag+User)
+          MOBILE HEADER ROW (Logo | Heart+User)
           ======================================================================= */}
       <div className="flex lg:hidden h-[54px] w-full items-center justify-between px-3 sm:px-4">
-        {/* Left: Hamburger Menu */}
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => {
-              setOpen((v) => !v);
-            }}
-            aria-label={open ? "Close navigation menu" : "Open navigation menu"}
-            className="p-1.5 text-stone-900 hover:text-accent rounded-md transition-colors"
-          >
-            {open ? <X className="size-6 stroke-[2.3]" /> : <Menu className="size-6 stroke-[2.3]" />}
-          </button>
-        </div>
-
-        {/* Center: Brand Logo */}
+        {/* Left: Brand Logo */}
         <Link
           to="/"
           aria-label="Right Angle Design Studio — Home"
@@ -421,7 +406,7 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
           <BrandLogo variant="horizontal" theme="dark" size="xs" />
         </Link>
 
-        {/* Right: Wishlist (Heart), Quote (Bag), Profile (User) */}
+        {/* Right: Wishlist (Heart), Profile (User) */}
         <div className="flex items-center gap-0.5 sm:gap-1">
           <Link
             to="/profile"
@@ -439,14 +424,6 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
                 {favoritesCount}
               </span>
             )}
-          </Link>
-          <Link
-            to="/contact"
-            hash="consultation"
-            aria-label="Project Inquiry & Free Quote"
-            className="p-1.5 text-stone-900 hover:text-accent transition-colors"
-          >
-            <ShoppingBag className="size-5 stroke-[2.2]" />
           </Link>
           {isAuthenticated ? (
             <DropdownMenu>
