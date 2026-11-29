@@ -1131,6 +1131,8 @@ async function ensureDatabaseIndexes(db: Db): Promise<void> {
       db.collection("media").createIndex({ driveFileId: 1 }),
       db.collection("media").createIndex({ isHomepageVisible: 1, homepageOrder: 1 }),
       db.collection("media").createIndex({ category: 1, visibility: 1 }),
+      db.collection("media").createIndex({ categoryId: 1, visibility: 1 }),
+      db.collection("media").createIndex({ categorySlug: 1, visibility: 1 }),
       db.collection("media").createIndex({ visibility: 1, createdAt: -1 }),
       db.collection("enquiries").createIndex({ createdAt: -1 }),
       db.collection("journalPosts").createIndex({ slug: 1 }, { unique: true, sparse: true }),

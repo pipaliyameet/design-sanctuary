@@ -6,6 +6,7 @@ export interface UploadMetadata {
   projectTitle?: string;
   roomId?: string;
   category?: string;
+  categoryId?: string;
   title?: string;
   caption?: string;
   alt?: string;
@@ -591,6 +592,7 @@ export const mediaService = {
                 projectTitle: metadata.projectTitle,
                 roomId: metadata.roomId,
                 category: metadata.category,
+                categoryId: metadata.categoryId,
                 title: perFileTitle,
                 caption: metadata.caption,
                 alt: metadata.alt,

@@ -665,6 +665,7 @@ export function MediaLibraryPage() {
         caption: photoCaption.trim() || photoTitle.trim() || "Architectural View",
         alt: photoCaption.trim() || photoTitle.trim(),
         category: photoCategory,
+        categoryId: managedCategories.find((c) => c.name === photoCategory)?.id,
         projectId: photoProject,
         projectTitle: projTitle,
         visibility: publishToWebsite ? "website" : "internal",
@@ -1591,6 +1592,7 @@ export function MediaLibraryPage() {
                               caption: photoCaption.trim() || photoTitle.trim() || "Architectural View",
                               alt: photoCaption.trim() || photoTitle.trim(),
                               category: photoCategory,
+                              categoryId: managedCategories.find((c) => c.name === photoCategory)?.id,
                               projectId: photoProject,
                               projectTitle:
                                 photoProject === "custom"

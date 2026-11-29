@@ -18,7 +18,7 @@ export const DEFAULT_MEDIA_CATEGORIES: Array<{ name: string; label: string; sort
 
 const RESERVED_CATEGORY_NAMES = new Set(["all", "homepage", "uncategorized"]);
 
-function normalizeSlug(name: string): string {
+export function normalizeCategorySlug(name: string): string {
   return name
     .trim()
     .toLowerCase()
@@ -26,8 +26,55 @@ function normalizeSlug(name: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+function normalizeSlug(name: string): string {
+  return normalizeCategorySlug(name);
+}
+
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Resolves a canonical category record by ID, slug, or case-insensitive trimmed name.
+ */
+export async function resolveCanonicalCategory(input: {
+  categoryId?: string | null;
+  category?: string | null;
+}): Promise<{ categoryId: string; categoryName: string; categorySlug: string } | null> {
+  const catCol = await getCollection<MediaCategoryDoc>("mediaCategories");
+  const rawId = typeof input.categoryId === "string" ? input.categoryId.trim() : "";
+  const rawName = typeof input.category === "string" ? input.category.trim() : "";
+
+  if (rawId) {
+    const query = ObjectId.isValid(rawId) ? { _id: new ObjectId(rawId) } : { _id: rawId };
+    const byId = await catCol.findOne(query as any);
+    if (byId) {
+      return {
+        categoryId: String(byId._id),
+        categoryName: byId.name,
+        categorySlug: byId.slug || normalizeCategorySlug(byId.name),
+      };
+    }
+  }
+
+  if (rawName && !RESERVED_CATEGORY_NAMES.has(rawName.toLowerCase())) {
+    const slug = normalizeCategorySlug(rawName);
+    const byNameOrSlug = await catCol.findOne({
+      $or: [
+        { name: { $regex: `^\\s*${escapeRegex(rawName)}\\s*$`, $options: "i" } },
+        ...(slug ? [{ slug }] : []),
+      ],
+    } as any);
+    if (byNameOrSlug) {
+      return {
+        categoryId: String(byNameOrSlug._id),
+        categoryName: byNameOrSlug.name,
+        categorySlug: byNameOrSlug.slug || normalizeCategorySlug(byNameOrSlug.name),
+      };
+    }
+  }
+
+  return null;
 }
 
 /**
@@ -139,15 +186,18 @@ export async function getManagedMediaCategories(): Promise<{
 
   const [categoryDocs, mediaDocs] = await Promise.all([
     catCol.find({}).sort({ sortOrder: 1, createdAt: 1 }).toArray(),
-    mediaCol.find({}, { projection: { category: 1, mediaType: 1, mimeType: 1 } }).toArray(),
+    mediaCol.find({}, { projection: { category: 1, categoryId: 1, mediaType: 1, mimeType: 1 } }).toArray(),
   ]);
 
+  const countsById = new Map<string, number>();
   const countsByCategory = new Map<string, number>();
+  const managedIds = new Set(categoryDocs.map((c) => String(c._id)));
   const managedNamesLower = new Set(categoryDocs.map((c) => c.name.trim().toLowerCase()));
   const hasVideosCategory = managedNamesLower.has("videos");
   let uncategorizedCount = 0;
 
   for (const m of mediaDocs) {
+    const rawCatId = typeof (m as any).categoryId === "string" ? (m as any).categoryId.trim() : "";
     const rawCat = typeof m.category === "string" ? m.category.trim() : "";
     const isVideoAsset =
       m.mediaType === "video" ||
@@ -155,11 +205,22 @@ export async function getManagedMediaCategories(): Promise<{
 
     if (isVideoAsset && hasVideosCategory) {
       countsByCategory.set("videos", (countsByCategory.get("videos") || 0) + 1);
-      // If video was also assigned another category that isn't Videos, count it there too only if valid
-      const key = rawCat.toLowerCase();
-      if (rawCat && key !== "videos" && key !== "uncategorized" && managedNamesLower.has(key)) {
-        countsByCategory.set(key, (countsByCategory.get(key) || 0) + 1);
+      if (rawCatId && managedIds.has(rawCatId)) {
+        const catDoc = categoryDocs.find((c) => String(c._id) === rawCatId);
+        if (catDoc && catDoc.name.trim().toLowerCase() !== "videos") {
+          countsById.set(rawCatId, (countsById.get(rawCatId) || 0) + 1);
+        }
+      } else {
+        const key = rawCat.toLowerCase();
+        if (rawCat && key !== "videos" && key !== "uncategorized" && managedNamesLower.has(key)) {
+          countsByCategory.set(key, (countsByCategory.get(key) || 0) + 1);
+        }
       }
+      continue;
+    }
+
+    if (rawCatId && managedIds.has(rawCatId)) {
+      countsById.set(rawCatId, (countsById.get(rawCatId) || 0) + 1);
       continue;
     }
 
@@ -175,7 +236,7 @@ export async function getManagedMediaCategories(): Promise<{
     ...c,
     id: String(c._id),
     _id: String(c._id),
-    photoCount: countsByCategory.get(c.name.trim().toLowerCase()) || 0,
+    photoCount: (countsById.get(String(c._id)) || 0) + (countsByCategory.get(c.name.trim().toLowerCase()) || 0),
   }));
 
   return { categories, uncategorizedCount };
@@ -322,13 +383,24 @@ export async function updateMediaCategory(req: Request, res: Response, next: Nex
     );
 
     let updatedPhotosCount = 0;
-    if (existing.name !== nextName) {
-      const updateMediaRes = await mediaCol.updateMany(
-        { category: existing.name } as any,
-        { $set: { category: nextName, updatedAt: now } } as any,
-      );
-      updatedPhotosCount = updateMediaRes.modifiedCount || 0;
-    }
+    const canonicalSlug = updates.slug || existing.slug || normalizeCategorySlug(nextName);
+    const updateMediaRes = await mediaCol.updateMany(
+      {
+        $or: [
+          { categoryId: String(existing._id) },
+          { category: { $regex: `^\\s*${escapeRegex(existing.name)}\\s*$`, $options: "i" } },
+        ],
+      } as any,
+      {
+        $set: {
+          category: nextName,
+          categoryId: String(existing._id),
+          categorySlug: canonicalSlug,
+          updatedAt: now,
+        },
+      } as any,
+    );
+    updatedPhotosCount = updateMediaRes.modifiedCount || 0;
 
     const activityCol = await getCollection<ActivityLogDoc>("activityLogs");
     await activityCol.insertOne({

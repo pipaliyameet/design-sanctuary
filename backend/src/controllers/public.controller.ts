@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import { getCollection } from "../config/database.js";
-import { getManagedMediaCategories } from "./mediaCategory.controller.js";
+import { getManagedMediaCategories, resolveCanonicalCategory, normalizeCategorySlug } from "./mediaCategory.controller.js";
 import {
   CaseStudyDoc,
   JournalPostDoc,
@@ -571,12 +571,16 @@ export async function createEnquiry(req: Request, res: Response, next: NextFunct
   }
 }
 
+function escapePublicRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 export async function listPublicMedia(req: Request, res: Response, next: NextFunction) {
   try {
-    res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
+    res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=120");
 
-    const { category, tag, search, page = "1", limit = "12" } = req.query;
-    const cacheKey = `public_media_${category || ""}_${tag || ""}_${search || ""}_${page}_${limit}`;
+    const { category, categoryId, tag, search, mediaType, sortBy = "default", page = "1", limit = "12" } = req.query;
+    const cacheKey = `public_media_${categoryId || ""}_${category || ""}_${tag || ""}_${search || ""}_${mediaType || ""}_${sortBy}_${page}_${limit}`;
     const cached = getCached<any>(cacheKey);
     if (cached) {
       return sendSuccess(res, cached);
@@ -586,10 +590,14 @@ export async function listPublicMedia(req: Request, res: Response, next: NextFun
 
     const andConditions: Record<string, any>[] = [
       { visibility: { $in: ["website", "client_only"] } },
+      { isDeleted: { $ne: true } },
     ];
 
-    if (category && typeof category === "string" && category.toLowerCase() !== "all") {
-      const catLower = category.trim().toLowerCase();
+    const rawCategoryId = typeof categoryId === "string" ? categoryId.trim() : "";
+    const rawCategory = typeof category === "string" ? category.trim() : "";
+
+    if ((rawCategoryId && rawCategoryId.toLowerCase() !== "all") || (rawCategory && rawCategory.toLowerCase() !== "all")) {
+      const catLower = rawCategory.toLowerCase();
       if (catLower === "videos" || catLower === "video") {
         andConditions.push({
           $or: [
@@ -599,7 +607,38 @@ export async function listPublicMedia(req: Request, res: Response, next: NextFun
           ],
         });
       } else {
-        andConditions.push({ category });
+        const canonical = await resolveCanonicalCategory({
+          categoryId: rawCategoryId || undefined,
+          category: rawCategory || undefined,
+        }).catch(() => null);
+
+        const catOr: Record<string, any>[] = [];
+        if (canonical) {
+          catOr.push({ categoryId: canonical.categoryId });
+          catOr.push({ categorySlug: canonical.categorySlug });
+          catOr.push({ category: { $regex: `^\\s*${escapePublicRegex(canonical.categoryName)}\\s*$`, $options: "i" } });
+        }
+        if (rawCategoryId) {
+          catOr.push({ categoryId: rawCategoryId });
+        }
+        if (rawCategory) {
+          const rawSlug = normalizeCategorySlug(rawCategory);
+          catOr.push({ category: { $regex: `^\\s*${escapePublicRegex(rawCategory)}\\s*$`, $options: "i" } });
+          if (rawSlug) {
+            catOr.push({ categorySlug: rawSlug });
+          }
+        }
+        if (catOr.length > 0) {
+          andConditions.push({ $or: catOr });
+        }
+      }
+    }
+
+    if (typeof mediaType === "string" && (mediaType === "image" || mediaType === "video")) {
+      if (mediaType === "video") {
+        andConditions.push({ $or: [{ mediaType: "video" }, { mimeType: { $regex: /^video\//i } }] });
+      } else {
+        andConditions.push({ mediaType: { $ne: "video" } });
       }
     }
 
@@ -623,6 +662,15 @@ export async function listPublicMedia(req: Request, res: Response, next: NextFun
     const query: Record<string, any> =
       andConditions.length === 1 ? andConditions[0]! : { $and: andConditions };
 
+    const sortSpec: Record<string, 1 | -1> =
+      sortBy === "newest"
+        ? { createdAt: -1 }
+        : sortBy === "title"
+          ? { title: 1, createdAt: -1 }
+          : sortBy === "project"
+            ? { projectTitle: 1, createdAt: -1 }
+            : { homepageOrder: 1, sortOrder: 1, createdAt: -1 };
+
     const allItems = await mediaCol
       .find(query)
       .project({
@@ -638,6 +686,8 @@ export async function listPublicMedia(req: Request, res: Response, next: NextFun
         caption: 1,
         alt: 1,
         category: 1,
+        categoryId: 1,
+        categorySlug: 1,
         projectId: 1,
         projectTitle: 1,
         tags: 1,
@@ -645,7 +695,7 @@ export async function listPublicMedia(req: Request, res: Response, next: NextFun
         sortOrder: 1,
         createdAt: 1,
       })
-      .sort({ homepageOrder: 1, sortOrder: 1, createdAt: -1 })
+      .sort(sortSpec)
       .toArray();
 
     const seenIds = new Set<string>();
@@ -713,6 +763,8 @@ export async function listPublicMedia(req: Request, res: Response, next: NextFun
         title: m.title || m.caption || m.fileName || `Architectural Work #${idx + 1}`,
         caption: m.alt || m.caption || "",
         category: m.category || (isVid ? "Videos" : "Living & Salon"),
+        categoryId: m.categoryId || null,
+        categorySlug: m.categorySlug || normalizeCategorySlug(m.category || (isVid ? "Videos" : "Living & Salon")),
         projectId: m.projectId || "altamount-penthouse",
         projectTitle: m.projectTitle || "The Altamount Penthouse",
         tags: m.tags || [],

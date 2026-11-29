@@ -25,6 +25,7 @@ import {
   primeImageCache,
 } from "../services/imageCache.service.js";
 import { invalidatePublicCache } from "./public.controller.js";
+import { resolveCanonicalCategory, normalizeCategorySlug } from "./mediaCategory.controller.js";
 
 const ALLOWED_IMAGE_MIMES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const ALLOWED_VIDEO_MIMES = [
@@ -294,6 +295,7 @@ export async function uploadMedia(req: Request, res: Response, next: NextFunctio
       projectTitle,
       roomId,
       category = "Living & Salon",
+      categoryId,
       title,
       caption,
       alt,
@@ -1652,6 +1654,7 @@ export async function completeResumableUploadHandler(req: Request, res: Response
       projectTitle,
       roomId,
       category = "Living & Salon",
+      categoryId,
       title,
       caption,
       alt,
@@ -1707,7 +1710,19 @@ export async function completeResumableUploadHandler(req: Request, res: Response
     const mediaType: "image" | "video" = isVideo ? "video" : "image";
     const isPublic = visibility === "website" || visibility === "client_only";
 
-    const driveMeta = await finalizeDriveFilePermissions(cleanId, isPublic, cleanFolderId);
+    const [driveMeta, canonicalCat] = await Promise.all([
+      finalizeDriveFilePermissions(cleanId, isPublic, cleanFolderId),
+      resolveCanonicalCategory({
+        categoryId: typeof categoryId === "string" ? categoryId : undefined,
+        category: typeof category === "string" ? category : undefined,
+      }).catch(() => null),
+    ]);
+
+    const resolvedCategory =
+      canonicalCat?.categoryName ||
+      (typeof category === "string" && category.trim() ? category.trim() : isVideo ? "Videos" : "Living & Salon");
+    const resolvedCategoryId = canonicalCat?.categoryId || (typeof categoryId === "string" && categoryId.trim() ? categoryId.trim() : null);
+    const resolvedCategorySlug = canonicalCat?.categorySlug || normalizeCategorySlug(resolvedCategory);
 
     const parsedTags = Array.isArray(tags)
       ? tags
@@ -1730,7 +1745,9 @@ export async function completeResumableUploadHandler(req: Request, res: Response
       title: itemTitle,
       caption: caption || itemTitle,
       alt: alt || caption || itemTitle,
-      category: category || (isVideo ? "Videos" : "Living & Salon"),
+      category: resolvedCategory,
+      categoryId: resolvedCategoryId,
+      categorySlug: resolvedCategorySlug,
       mediaType,
       mimeType: mimeType || (isVideo ? "video/mp4" : "image/jpeg"),
       size: Number(size || 0),

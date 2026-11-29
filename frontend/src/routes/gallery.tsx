@@ -55,22 +55,53 @@ export const Route = createFileRoute("/gallery")({
 
 type LayoutMode = "masonry" | "grid" | "cinematic";
 
+function readInitialGalleryParams() {
+  if (typeof window === "undefined") {
+    return { category: "All", tag: "All", search: "", page: 1, limit: 24, sortBy: "default" as const };
+  }
+  const sp = new URLSearchParams(window.location.search);
+  const rawSort = sp.get("sortBy");
+  const sortBy =
+    rawSort === "newest" || rawSort === "title" || rawSort === "project" ? rawSort : ("default" as const);
+  return {
+    category: sp.get("category") || "All",
+    tag: sp.get("tag") || "All",
+    search: sp.get("search") || "",
+    page: Math.max(1, parseInt(sp.get("page") || "1", 10) || 1),
+    limit: Math.min(100, Math.max(1, parseInt(sp.get("limit") || "24", 10) || 24)),
+    sortBy,
+  };
+}
+
 function GalleryPage() {
-  const [category, setCategory] = useState<string>("All");
-  const [selectedTag, setSelectedTag] = useState<string>("All");
-  const [search, setSearch] = useState<string>("");
-  const [page, setPage] = useState<number>(1);
-  const [limit, setLimit] = useState<number>(24);
-  const [sortBy, setSortBy] = useState<"default" | "newest" | "title" | "project">("default");
+  const initialParams = useMemo(() => readInitialGalleryParams(), []);
+  const [category, setCategory] = useState<string>(initialParams.category);
+  const [selectedTag, setSelectedTag] = useState<string>(initialParams.tag);
+  const [search, setSearch] = useState<string>(initialParams.search);
+  const [page, setPage] = useState<number>(initialParams.page);
+  const [limit, setLimit] = useState<number>(initialParams.limit);
+  const [sortBy, setSortBy] = useState<"default" | "newest" | "title" | "project">(initialParams.sortBy);
   const [layout, setLayout] = useState<LayoutMode>("masonry");
   const [lightboxPhoto, setLightboxPhoto] = useState<GoogleDrivePhoto | null>(null);
   const touchStartX = useRef<number | null>(null);
   const touchEndX = useRef<number | null>(null);
 
-  // Reset to page 1 whenever filter changes
+  // Sync filters to URL so browser refresh preserves selected category/page/search
   useEffect(() => {
-    setPage(1);
-  }, [category, selectedTag, search, limit, sortBy]);
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams();
+    if (category && category !== "All") sp.set("category", category);
+    if (selectedTag && selectedTag !== "All") sp.set("tag", selectedTag);
+    if (search.trim()) sp.set("search", search.trim());
+    if (page > 1) sp.set("page", String(page));
+    if (limit !== 24) sp.set("limit", String(limit));
+    if (sortBy !== "default") sp.set("sortBy", sortBy);
+    const qs = sp.toString();
+    const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}`;
+    if (window.location.pathname + window.location.search !== nextUrl) {
+      window.history.replaceState(null, "", nextUrl);
+    }
+  }, [category, selectedTag, search, page, limit, sortBy]);
 
   // Managed categories fetching
   const { data: categoriesData } = useQuery({
@@ -78,6 +109,14 @@ function GalleryPage() {
     queryFn: () => mediaService.listCategories(),
     staleTime: 1000 * 60 * 10,
   });
+
+  const selectedCategoryObj = useMemo(() => {
+    if (!categoriesData?.categories || category.toLowerCase() === "all") return undefined;
+    const lower = category.trim().toLowerCase();
+    return categoriesData.categories.find(
+      (c) => c.name.trim().toLowerCase() === lower || c.id === category || c.slug === lower,
+    );
+  }, [categoriesData, category]);
 
   const galleryCategoryTabs = useMemo(() => {
     if (categoriesData?.categories) {
@@ -93,27 +132,50 @@ function GalleryPage() {
   }, [categoriesData]);
 
   // Server data fetching
-  const { data: serverGallery, isFetching: isGalleryFetching } = useQuery({
-    queryKey: ["public-gallery", { category, tag: selectedTag, search, page, limit, sortBy }],
-    queryFn: () => getPublicGalleryPhotos({ category, tag: selectedTag, search, page, limit, sortBy }),
+  const {
+    data: serverGallery,
+    isLoading: isGalleryLoading,
+    isFetching: isGalleryFetching,
+    isError: isGalleryError,
+    error: galleryError,
+    refetch: refetchGallery,
+  } = useQuery({
+    queryKey: [
+      "public-gallery",
+      { category, categoryId: selectedCategoryObj?.id, tag: selectedTag, search, page, limit, sortBy },
+    ],
+    queryFn: () =>
+      getPublicGalleryPhotos({
+        category,
+        categoryId: selectedCategoryObj?.id,
+        tag: selectedTag,
+        search,
+        page,
+        limit,
+        sortBy,
+      }),
     staleTime: 1000 * 60 * 2,
-    refetchOnMount: false,
+    retry: 1,
   });
 
-  // Compute pagination (uses server data when available, otherwise local paginator only if server is still loading)
+  // Never mask loading or API error with empty/local fallback
   const paginated = useMemo(() => {
     if (serverGallery && Array.isArray(serverGallery.items)) {
       return serverGallery;
     }
-    return getPaginatedGoogleDrivePhotos({
-      category,
-      tag: selectedTag,
-      search,
+    return {
+      items: [] as GoogleDrivePhoto[],
+      total: 0,
       page,
       limit,
-      sortBy,
-    });
-  }, [serverGallery, category, selectedTag, search, page, limit, sortBy]);
+      totalPages: 1,
+      hasNextPage: false,
+      hasPrevPage: false,
+      allCategories: PHOTO_CATEGORIES,
+      allTags: [],
+      totalDriveAssets: 0,
+    };
+  }, [serverGallery, page, limit]);
 
   // Track loaded photos for the current page so we show only a clean loading symbol until all are ready
   const [settledIds, setSettledIds] = useState<Set<string>>(() => new Set());
@@ -207,7 +269,10 @@ function GalleryPage() {
               return (
                 <button
                   key={cat.key}
-                  onClick={() => setCategory(cat.key)}
+                  onClick={() => {
+                    setCategory(cat.key);
+                    setPage(1);
+                  }}
                   className={cn(
                     "rounded border px-4 py-2 text-xs transition-all cursor-pointer",
                     active
@@ -230,12 +295,18 @@ function GalleryPage() {
             <Input
               placeholder="Search by room, travertine, oak, project, city..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               className="pl-9 h-10 text-xs bg-card/50"
             />
             {search && (
               <button
-                onClick={() => setSearch("")}
+                onClick={() => {
+                  setSearch("");
+                  setPage(1);
+                }}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               >
                 <X className="size-3.5" />
@@ -297,13 +368,34 @@ function GalleryPage() {
 
           <div className="flex items-center gap-2">
             <span className="font-mono text-[11px]">
-              Page {paginated.page} of {paginated.totalPages}
+              Page {paginated.page} of {Math.max(1, paginated.totalPages)}
             </span>
           </div>
         </div>
 
-        {/* PHOTO GALLERY CONTENT (Reserved min-height prevents CLS when spinner swaps to gallery) */}
+        {/* PHOTO GALLERY CONTENT (Reserved min-height prevents CLS when skeleton/spinner swaps to gallery) */}
         <div className="relative mt-8 min-h-[640px]">
+          {isGalleryError ? (
+            <div className="rounded border border-destructive/30 bg-destructive/5 py-20 text-center px-6">
+              <p className="font-display text-xl text-foreground font-light">Unable to load gallery photographs.</p>
+              <p className="mt-2 text-xs text-muted-foreground max-w-md mx-auto">
+                {(galleryError as any)?.message || "A network or server error occurred while fetching gallery compositions."}
+              </p>
+              <button
+                onClick={() => refetchGallery()}
+                className="mt-6 rounded border border-foreground/30 px-5 py-2 text-xs uppercase tracking-widest text-foreground hover:bg-foreground hover:text-background transition-colors cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
+          ) : (isGalleryLoading || (isGalleryFetching && !serverGallery)) ? (
+            <div className="grid gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4" aria-label="Loading gallery photographs">
+              {Array.from({ length: 8 }).map((_, idx) => (
+                <div key={idx} className="aspect-[4/3] rounded border border-border bg-muted/40 animate-pulse" />
+              ))}
+            </div>
+          ) : (
+            <>
           {isPhotosLoading && paginated.items.length > 0 && (
             <div
               className="absolute inset-x-0 top-24 z-10 flex items-center justify-center"
@@ -379,12 +471,15 @@ function GalleryPage() {
                   setSearch("");
                   setSortBy("default");
                   setLimit(24);
+                  setPage(1);
                 }}
-                className="mt-6 rounded border border-foreground/30 px-5 py-2 text-xs uppercase tracking-widest text-foreground hover:bg-foreground hover:text-background transition-colors"
+                className="mt-6 rounded border border-foreground/30 px-5 py-2 text-xs uppercase tracking-widest text-foreground hover:bg-foreground hover:text-background transition-colors cursor-pointer"
               >
                 Reset Filters
               </button>
             </div>
+          )}
+            </>
           )}
         </div>
 

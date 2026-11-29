@@ -290,70 +290,67 @@ export function getDriveCoverPhoto(index = 0): string {
  * Live async fetcher for gallery photos with backend Google Drive integration
  */
 export async function getPublicGalleryPhotos(
-  params: PhotoFilterParams = {},
+  params: PhotoFilterParams & { categoryId?: string } = {},
 ): Promise<PaginatedPhotosResult> {
-  try {
-    const res: any = await publicService.getGallery({
-      category: params.category,
-      tag: params.tag,
-      search: params.search,
-      page: params.page,
-      limit: params.limit,
-      sortBy: params.sortBy,
-    });
+  const res: any = await publicService.getGallery({
+    category: params.category,
+    categoryId: params.categoryId,
+    tag: params.tag,
+    search: params.search,
+    page: params.page,
+    limit: params.limit,
+    sortBy: params.sortBy,
+  });
 
-    if (res && Array.isArray(res.items)) {
-      const distinctItems = deduplicatePhotos(res.items).filter(
-        (item: any) =>
-          !isPhotoDeleted(item.id) &&
-          !isPhotoDeleted(item._id) &&
-          !isPhotoDeleted(item.driveFileId) &&
-          !isPhotoDeleted(item.url),
-      );
-      return {
-        items: distinctItems.map((item: any, idx: number) => {
-          const rawId = item.driveFileId || (item._id && String(item._id).replace(/^drive_media_/, "")) || item.id;
-          const cleanId = rawId ? String(rawId).replace(/^drive_media_/, "").trim() : "";
-          return {
-            id: cleanId || (item._id ? String(item._id) : `drive-asset-${idx + 1}`),
-            index: (Number(params.page || 1) - 1) * Number(params.limit || 12) + idx + 1,
-            fileName: item.fileName || item.title || "",
-            title: item.title || item.caption || `Architectural Work #${idx + 1}`,
-            caption: item.caption || item.description || item.title || "",
-            category: item.category || (item.mediaType === "video" ? "Videos" : "Living & Salon"),
-            projectId: item.projectId || "altamount-penthouse",
-            projectTitle: item.projectTitle || "The Altamount Penthouse",
-            projectCode: item.projectCode || "RA-ARC",
-            location: item.location || "Mumbai",
-            url: item.url || (cleanId ? `https://lh3.googleusercontent.com/d/${cleanId}` : ""),
-            thumbnailUrl:
-              item.thumbnailUrl ||
-              item.thumbnail_url ||
-              (cleanId ? `https://drive.google.com/thumbnail?id=${cleanId}&sz=w800` : ""),
-            driveViewUrl: cleanId ? `https://drive.google.com/file/d/${cleanId}/view` : "",
-            tags: Array.isArray(item.tags) ? item.tags : [],
-            size: item.size,
-            uploadedAt: item.createdAt,
-            mediaType: item.mediaType,
-            mimeType: item.mimeType,
-            streamUrl: item.streamUrl,
-          };
-        }),
-        total: res.total !== undefined ? res.total : distinctItems.length,
-        page: res.currentPage || res.page || params.page || 1,
-        limit: res.pageSize || res.limit || params.limit || 12,
-        totalPages: res.totalPages !== undefined ? res.totalPages : Math.ceil((res.total ?? distinctItems.length) / (params.limit || 12)),
-        hasNextPage: res.hasNextPage ?? false,
-        hasPrevPage: res.hasPrevPage ?? false,
-        allCategories: res.allCategories || PHOTO_CATEGORIES,
-        allTags: res.allTags || [],
-        totalDriveAssets: res.totalDriveAssets !== undefined ? res.totalDriveAssets : distinctItems.length,
-      };
-    }
-  } catch (err) {
-    console.warn("[Gallery] Live API query failed, fallback to local dataset:", err);
+  if (!res || !Array.isArray(res.items)) {
+    throw new Error("Invalid gallery response from server.");
   }
 
-  return getPaginatedGoogleDrivePhotos(params);
+  const distinctItems = deduplicatePhotos(res.items).filter(
+    (item: any) =>
+      !isPhotoDeleted(item.id) &&
+      !isPhotoDeleted(item._id) &&
+      !isPhotoDeleted(item.driveFileId) &&
+      !isPhotoDeleted(item.url),
+  );
+  return {
+    items: distinctItems.map((item: any, idx: number) => {
+      const rawId = item.driveFileId || (item._id && String(item._id).replace(/^drive_media_/, "")) || item.id;
+      const cleanId = rawId ? String(rawId).replace(/^drive_media_/, "").trim() : "";
+      return {
+        id: cleanId || (item._id ? String(item._id) : `drive-asset-${idx + 1}`),
+        index: (Number(params.page || 1) - 1) * Number(params.limit || 12) + idx + 1,
+        fileName: item.fileName || item.title || "",
+        title: item.title || item.caption || `Architectural Work #${idx + 1}`,
+        caption: item.caption || item.description || item.title || "",
+        category: item.category || (item.mediaType === "video" ? "Videos" : "Living & Salon"),
+        projectId: item.projectId || "altamount-penthouse",
+        projectTitle: item.projectTitle || "The Altamount Penthouse",
+        projectCode: item.projectCode || "RA-ARC",
+        location: item.location || "Mumbai",
+        url: item.url || (cleanId ? `https://lh3.googleusercontent.com/d/${cleanId}` : ""),
+        thumbnailUrl:
+          item.thumbnailUrl ||
+          item.thumbnail_url ||
+          (cleanId ? `https://drive.google.com/thumbnail?id=${cleanId}&sz=w800` : ""),
+        driveViewUrl: cleanId ? `https://drive.google.com/file/d/${cleanId}/view` : "",
+        tags: Array.isArray(item.tags) ? item.tags : [],
+        size: item.size,
+        uploadedAt: item.createdAt,
+        mediaType: item.mediaType,
+        mimeType: item.mimeType,
+        streamUrl: item.streamUrl,
+      };
+    }),
+    total: res.total !== undefined ? res.total : distinctItems.length,
+    page: res.currentPage || res.page || params.page || 1,
+    limit: res.pageSize || res.limit || params.limit || 12,
+    totalPages: res.totalPages !== undefined ? res.totalPages : Math.ceil((res.total ?? distinctItems.length) / (params.limit || 12)),
+    hasNextPage: res.hasNextPage ?? false,
+    hasPrevPage: res.hasPrevPage ?? false,
+    allCategories: res.allCategories || PHOTO_CATEGORIES,
+    allTags: res.allTags || [],
+    totalDriveAssets: res.totalDriveAssets !== undefined ? res.totalDriveAssets : distinctItems.length,
+  };
 }
 
