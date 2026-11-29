@@ -11,7 +11,6 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import "../styles.css";
-import { reportLovableError } from "../lib/lovable-error-reporting";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Toaster } from "@/components/ui/sonner";
 import { useCmsLiveSync } from "@/lib/cms-live-sync";
@@ -46,7 +45,6 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
 
   useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
     if ((error as any)?.isRedirect || (error as any)?.name === "Redirect" || (error as any)?.to) {
       const dest = (error as any)?.to || (error as any)?.href || "/auth";
       try {
@@ -116,7 +114,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content: "Spaces shaped by light, material and everyday life.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:image", content: "https://right-angle-design-studio.vercel.app/brand-assets/logo-horizontal-dark-2400x600.png" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: "https://right-angle-design-studio.vercel.app/brand-assets/logo-horizontal-dark-2400x600.png" },
     ],
     links: [
       {
@@ -136,6 +136,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://lh3.googleusercontent.com", crossOrigin: "anonymous" },
       { rel: "dns-prefetch", href: "https://lh3.googleusercontent.com" },
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      { rel: "icon", href: "/brand-assets/logo-icon-pure-512x512.png", type: "image/png", sizes: "512x512" },
+      { rel: "apple-touch-icon", href: "/brand-assets/logo-icon-pure-512x512.png" },
     ],
   }),
 
