@@ -1,12 +1,10 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { Film, ExternalLink, Pencil, Play } from "lucide-react";
 import {
   ARCHITECTURAL_FILMS,
-  GOOGLE_DRIVE_VIDEOS_FOLDER_URL,
   resolveVideoStreamUrl,
   type DriveVideo,
 } from "@/lib/google-drive-videos";
-import { cn } from "@/lib/utils";
 
 interface ArchitecturalFilmsSectionProps {
   films?: DriveVideo[];
@@ -27,7 +25,6 @@ export function ArchitecturalFilmsSection({
   films: propFilms,
   isEditable = false,
   onEditFilm,
-  onEditHeader,
 }: ArchitecturalFilmsSectionProps = {}) {
   const [currentVideoIndex] = useState(0);
 
@@ -40,11 +37,14 @@ export function ArchitecturalFilmsSection({
   const [hasStreamError, setHasStreamError] = useState(false);
   const [shouldLoadVideo, setShouldLoadVideo] = useState(false);
   const [isInViewport, setIsInViewport] = useState(false);
-  const [isMobileOrReducedMotion, setIsMobileOrReducedMotion] = useState(true);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+  const [userInitiatedPlay, setUserInitiatedPlay] = useState(false);
 
   const sectionRef = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const playInFlightRef = useRef(false);
 
   const posterUrl = getOptimizedPosterUrl(currentFilm.posterUrl);
 
@@ -53,26 +53,48 @@ export function ArchitecturalFilmsSection({
     const nextUrl = resolveVideoStreamUrl(currentFilm.driveFileId, currentFilm.streamUrl);
     setActiveStreamUrl(nextUrl);
     setHasStreamError(false);
+    setAutoplayBlocked(false);
   }, [currentFilm.streamUrl, currentFilm.driveFileId]);
 
-  // Detect mobile viewport or prefers-reduced-motion (never autoplay on mobile or reduced-motion)
+  // Respect prefers-reduced-motion (never force autoplay when user prefers reduced motion)
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const mobileMq = window.matchMedia("(max-width: 767px)");
     const motionMq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => {
-      setIsMobileOrReducedMotion(mobileMq.matches || motionMq.matches);
-    };
+    const update = () => setPrefersReducedMotion(motionMq.matches);
     update();
-    mobileMq.addEventListener("change", update);
     motionMq.addEventListener("change", update);
-    return () => {
-      mobileMq.removeEventListener("change", update);
-      motionMq.removeEventListener("change", update);
-    };
+    return () => motionMq.removeEventListener("change", update);
   }, []);
 
-  // Observe when section approaches viewport (to load video on desktop) and when it leaves (to pause)
+  // Safe, deduplicated play helper: always sets muted before play() and catches NotAllowedError
+  const attemptPlay = useCallback(async () => {
+    const video = videoRef.current;
+    if (!video || playInFlightRef.current) return;
+    if (typeof document !== "undefined" && document.hidden) return;
+
+    playInFlightRef.current = true;
+    try {
+      // Strictly enforce muted + inline attributes BEFORE calling play()
+      video.muted = true;
+      video.defaultMuted = true;
+      video.playsInline = true;
+      video.controls = false;
+
+      await video.play();
+      setIsPlaying(true);
+      setAutoplayBlocked(false);
+    } catch (err: any) {
+      if (err?.name === "NotAllowedError") {
+        setAutoplayBlocked(true);
+        setIsPlaying(false);
+      }
+      // Ignore AbortError caused by rapid scroll/pause transitions
+    } finally {
+      playInFlightRef.current = false;
+    }
+  }, []);
+
+  // Observe when section approaches viewport (to defer video load) and when it is visible (to play/pause)
   useEffect(() => {
     const el = sectionRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
@@ -80,20 +102,24 @@ export function ArchitecturalFilmsSection({
     const preloadObserver = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting) {
-          if (!isMobileOrReducedMotion) {
+          if (!prefersReducedMotion) {
             setShouldLoadVideo(true);
           }
           preloadObserver.disconnect();
         }
       },
-      { rootMargin: "300px 0px" },
+      { rootMargin: "250px 0px" },
     );
 
     const visibilityObserver = new IntersectionObserver(
       (entries) => {
-        setIsInViewport(Boolean(entries[0]?.isIntersecting));
+        const visible = Boolean(entries[0]?.isIntersecting);
+        setIsInViewport(visible);
+        if (visible && !prefersReducedMotion) {
+          setShouldLoadVideo(true);
+        }
       },
-      { threshold: 0.2 },
+      { threshold: 0.25 },
     );
 
     preloadObserver.observe(el);
@@ -102,43 +128,55 @@ export function ArchitecturalFilmsSection({
       preloadObserver.disconnect();
       visibilityObserver.disconnect();
     };
-  }, [isMobileOrReducedMotion]);
+  }, [prefersReducedMotion]);
 
-  // Play/pause based on viewport visibility & user interaction
+  // Play when visible in viewport, pause when leaving viewport
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !shouldLoadVideo) return;
 
-    video.muted = true;
-    video.defaultMuted = true;
-    video.playsInline = true;
-    video.controls = false;
-
-    if (isInViewport && (!isMobileOrReducedMotion || isPlaying)) {
-      const playPromise = video.play();
-      if (playPromise !== undefined) {
-        playPromise
-          .then(() => setIsPlaying(true))
-          .catch(() => {
-            video.muted = true;
-            video.play().then(() => setIsPlaying(true)).catch(() => {});
-          });
-      }
+    if (isInViewport && (!prefersReducedMotion || userInitiatedPlay)) {
+      attemptPlay();
     } else {
       video.pause();
+      setIsPlaying(false);
     }
-  }, [shouldLoadVideo, isInViewport, isMobileOrReducedMotion, isPlaying, activeStreamUrl]);
+  }, [shouldLoadVideo, isInViewport, prefersReducedMotion, userInitiatedPlay, activeStreamUrl, attemptPlay]);
 
-  const handleUserPlay = () => {
+  // Pause when tab is hidden and resume when tab becomes visible again
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+
+    const handleVisibilityChange = () => {
+      const video = videoRef.current;
+      if (!video || !shouldLoadVideo) return;
+      if (document.hidden) {
+        video.pause();
+        setIsPlaying(false);
+      } else if (isInViewport && (!prefersReducedMotion || userInitiatedPlay)) {
+        attemptPlay();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+  }, [shouldLoadVideo, isInViewport, prefersReducedMotion, userInitiatedPlay, attemptPlay]);
+
+  const handleManualPlay = () => {
+    setUserInitiatedPlay(true);
+    setAutoplayBlocked(false);
     setShouldLoadVideo(true);
-    setIsPlaying(true);
+    // Defer play until <video> mounts if it wasn't mounted yet
+    setTimeout(() => {
+      attemptPlay();
+    }, 50);
   };
 
   // Seamlessly loop the walkthrough reel when it ends
   const handleVideoEnded = () => {
     if (videoRef.current && isInViewport) {
       videoRef.current.currentTime = 0;
-      videoRef.current.play().catch(() => {});
+      attemptPlay();
     }
   };
 
@@ -197,7 +235,7 @@ export function ArchitecturalFilmsSection({
                   )}
                   <button
                     type="button"
-                    onClick={handleUserPlay}
+                    onClick={handleManualPlay}
                     aria-label={`Play ${currentFilm.title}`}
                     className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/30 hover:bg-black/40 transition-colors cursor-pointer"
                   >
@@ -210,27 +248,52 @@ export function ArchitecturalFilmsSection({
                   </button>
                 </div>
               ) : !hasStreamError ? (
-                <video
-                  ref={videoRef}
-                  key={activeStreamUrl}
-                  src={activeStreamUrl}
-                  poster={posterUrl}
-                  muted
-                  loop
-                  playsInline
-                  preload="none"
-                  controls={false}
-                  disablePictureInPicture
-                  controlsList="nodownload nofullscreen noremoteplayback noplaybackrate"
-                  onCanPlay={() => {
-                    if (videoRef.current && videoRef.current.paused && isInViewport && (!isMobileOrReducedMotion || isPlaying)) {
-                      videoRef.current.play().catch(() => {});
-                    }
-                  }}
-                  onEnded={handleVideoEnded}
-                  onError={handleVideoError}
-                  className="size-full object-cover select-none pointer-events-none"
-                />
+                <div className="relative size-full">
+                  <video
+                    ref={videoRef}
+                    key={activeStreamUrl}
+                    src={activeStreamUrl}
+                    poster={posterUrl}
+                    autoPlay={!prefersReducedMotion}
+                    muted
+                    loop
+                    playsInline
+                    preload="none"
+                    controls={false}
+                    disablePictureInPicture
+                    controlsList="nodownload nofullscreen noremoteplayback noplaybackrate"
+                    onCanPlay={() => {
+                      if (videoRef.current && videoRef.current.paused && isInViewport && (!prefersReducedMotion || userInitiatedPlay) && !autoplayBlocked) {
+                        attemptPlay();
+                      }
+                    }}
+                    onPlaying={() => {
+                      setIsPlaying(true);
+                      setAutoplayBlocked(false);
+                    }}
+                    onPause={() => setIsPlaying(false)}
+                    onEnded={handleVideoEnded}
+                    onError={handleVideoError}
+                    className="size-full object-cover select-none pointer-events-none"
+                  />
+
+                  {/* Manual Play Fallback if browser blocks autoplay or reduced-motion is enabled */}
+                  {!isPlaying && (autoplayBlocked || prefersReducedMotion) && (
+                    <button
+                      type="button"
+                      onClick={handleManualPlay}
+                      aria-label={`Play ${currentFilm.title}`}
+                      className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-black/30 hover:bg-black/40 transition-colors cursor-pointer"
+                    >
+                      <span className="flex size-14 items-center justify-center rounded-full bg-white/90 text-stone-900 shadow-xl transition-transform hover:scale-105">
+                        <Play className="size-6 fill-current ml-0.5" />
+                      </span>
+                      <span className="rounded bg-black/70 px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-white">
+                        Play Walkthrough
+                      </span>
+                    </button>
+                  )}
+                </div>
               ) : (
                 /* Cropped Google Drive Iframe Fallback: controls toolbar and top header cropped outside bounds */
                 <div className="absolute inset-0 size-full overflow-hidden pointer-events-none select-none bg-black">
