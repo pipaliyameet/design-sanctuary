@@ -395,29 +395,17 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
           MOBILE HEADER ROW (Livspace Reference: Menu+Search | Logo | Heart+Bag+User)
           ======================================================================= */}
       <div className="flex lg:hidden h-[54px] w-full items-center justify-between px-3 sm:px-4">
-        {/* Left: Hamburger Menu + Search Trigger */}
+        {/* Left: Hamburger Menu */}
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => {
               setOpen((v) => !v);
-              setMobileSearchOpen(false);
             }}
             aria-label={open ? "Close navigation menu" : "Open navigation menu"}
             className="p-1.5 text-stone-900 hover:text-accent rounded-md transition-colors"
           >
             {open ? <X className="size-6 stroke-[2.3]" /> : <Menu className="size-6 stroke-[2.3]" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMobileSearchOpen((v) => !v);
-              if (open) setOpen(false);
-            }}
-            aria-label="Toggle mobile search"
-            className="p-1.5 text-stone-900 hover:text-accent rounded-md transition-colors"
-          >
-            <Search className="size-5 stroke-[2.3]" />
           </button>
         </div>
 
