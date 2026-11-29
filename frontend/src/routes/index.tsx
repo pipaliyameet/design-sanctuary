@@ -333,20 +333,6 @@ export function HomePage() {
           );
         })}
 
-        {/* Livspace Style Corner Badges on Hero */}
-        <div className="absolute top-3 sm:top-5 left-3 sm:left-6 z-20 flex flex-col gap-1.5 pointer-events-none">
-          <div className="inline-flex items-center gap-1.5 bg-black/70 backdrop-blur-md text-white text-[9px] sm:text-[10px] font-mono uppercase tracking-wider px-2.5 py-1 rounded-sm border border-white/10 shadow-sm">
-            <span className="size-1.5 rounded-full bg-accent animate-pulse" />
-            <span>10-Yr Warranty · 45-Day Handover</span>
-          </div>
-        </div>
-
-        <div className="absolute top-3 sm:top-5 right-3 sm:right-6 z-20 pointer-events-none">
-          <div className="inline-flex items-center gap-1 bg-black/70 backdrop-blur-md text-amber-300 text-[9px] sm:text-[10px] font-mono tracking-wider px-2.5 py-1 rounded-sm border border-white/10 shadow-sm">
-            <span>#1 Choice across Gujarat*</span>
-          </div>
-        </div>
-
         {/* Ambient Gradient Overlays for High-Contrast Readability */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/45 via-55% to-black/10 z-1 pointer-events-none" />
         <div className="absolute inset-0 bg-gradient-to-r from-black/55 via-transparent to-black/35 z-1 pointer-events-none" />
