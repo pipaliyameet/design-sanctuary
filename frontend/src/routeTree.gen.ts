@@ -23,8 +23,10 @@ import { Route as AuthenticatedPortalIdRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedStudioIndexRouteImport } from './routes/_authenticated/studio/index'
 import { Route as AuthenticatedStudioApprovalsRouteImport } from './routes/_authenticated/studio/approvals'
 import { Route as AuthenticatedStudioWeeklyRouteImport } from './routes/_authenticated/studio/weekly'
+import { Route as AuthenticatedStudioClientsIndexRouteImport } from './routes/_authenticated/studio/clients/index'
 import { Route as AuthenticatedStudioDocumentsIndexRouteImport } from './routes/_authenticated/studio/documents/index'
 import { Route as AuthenticatedStudioFinanceIndexRouteImport } from './routes/_authenticated/studio/finance/index'
+import { Route as AuthenticatedStudioInquiriesIndexRouteImport } from './routes/_authenticated/studio/inquiries/index'
 import { Route as AuthenticatedStudioLeadsIndexRouteImport } from './routes/_authenticated/studio/leads/index'
 import { Route as AuthenticatedStudioLeadsIdRouteImport } from './routes/_authenticated/studio/leads/$id'
 import { Route as AuthenticatedStudioMaterialsIndexRouteImport } from './routes/_authenticated/studio/materials/index'
@@ -113,6 +115,12 @@ const AuthenticatedStudioWeeklyRoute =
     path: '/studio/weekly',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedStudioClientsIndexRoute =
+  AuthenticatedStudioClientsIndexRouteImport.update({
+    id: '/studio/clients/',
+    path: '/studio/clients/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedStudioDocumentsIndexRoute =
   AuthenticatedStudioDocumentsIndexRouteImport.update({
     id: '/studio/documents/',
@@ -123,6 +131,12 @@ const AuthenticatedStudioFinanceIndexRoute =
   AuthenticatedStudioFinanceIndexRouteImport.update({
     id: '/studio/finance/',
     path: '/studio/finance/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedStudioInquiriesIndexRoute =
+  AuthenticatedStudioInquiriesIndexRouteImport.update({
+    id: '/studio/inquiries/',
+    path: '/studio/inquiries/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedStudioLeadsIndexRoute =
@@ -226,8 +240,10 @@ export interface FileRoutesByFullPath {
   '/studio/': typeof AuthenticatedStudioIndexRoute
   '/studio/leads/$id': typeof AuthenticatedStudioLeadsIdRoute
   '/studio/projects/$id': typeof AuthenticatedStudioProjectsIdRoute
+  '/studio/clients/': typeof AuthenticatedStudioClientsIndexRoute
   '/studio/documents/': typeof AuthenticatedStudioDocumentsIndexRoute
   '/studio/finance/': typeof AuthenticatedStudioFinanceIndexRoute
+  '/studio/inquiries/': typeof AuthenticatedStudioInquiriesIndexRoute
   '/studio/leads/': typeof AuthenticatedStudioLeadsIndexRoute
   '/studio/materials/': typeof AuthenticatedStudioMaterialsIndexRoute
   '/studio/media/': typeof AuthenticatedStudioMediaIndexRoute
@@ -257,8 +273,10 @@ export interface FileRoutesByTo {
   '/studio': typeof AuthenticatedStudioIndexRoute
   '/studio/leads/$id': typeof AuthenticatedStudioLeadsIdRoute
   '/studio/projects/$id': typeof AuthenticatedStudioProjectsIdRoute
+  '/studio/clients': typeof AuthenticatedStudioClientsIndexRoute
   '/studio/documents': typeof AuthenticatedStudioDocumentsIndexRoute
   '/studio/finance': typeof AuthenticatedStudioFinanceIndexRoute
+  '/studio/inquiries': typeof AuthenticatedStudioInquiriesIndexRoute
   '/studio/leads': typeof AuthenticatedStudioLeadsIndexRoute
   '/studio/materials': typeof AuthenticatedStudioMaterialsIndexRoute
   '/studio/media': typeof AuthenticatedStudioMediaIndexRoute
@@ -290,8 +308,10 @@ export interface FileRoutesById {
   '/_authenticated/studio/': typeof AuthenticatedStudioIndexRoute
   '/_authenticated/studio/leads/$id': typeof AuthenticatedStudioLeadsIdRoute
   '/_authenticated/studio/projects/$id': typeof AuthenticatedStudioProjectsIdRoute
+  '/_authenticated/studio/clients/': typeof AuthenticatedStudioClientsIndexRoute
   '/_authenticated/studio/documents/': typeof AuthenticatedStudioDocumentsIndexRoute
   '/_authenticated/studio/finance/': typeof AuthenticatedStudioFinanceIndexRoute
+  '/_authenticated/studio/inquiries/': typeof AuthenticatedStudioInquiriesIndexRoute
   '/_authenticated/studio/leads/': typeof AuthenticatedStudioLeadsIndexRoute
   '/_authenticated/studio/materials/': typeof AuthenticatedStudioMaterialsIndexRoute
   '/_authenticated/studio/media/': typeof AuthenticatedStudioMediaIndexRoute
@@ -323,8 +343,10 @@ export interface FileRouteTypes {
     | '/studio/'
     | '/studio/leads/$id'
     | '/studio/projects/$id'
+    | '/studio/clients/'
     | '/studio/documents/'
     | '/studio/finance/'
+    | '/studio/inquiries/'
     | '/studio/leads/'
     | '/studio/materials/'
     | '/studio/media/'
@@ -354,8 +376,10 @@ export interface FileRouteTypes {
     | '/studio'
     | '/studio/leads/$id'
     | '/studio/projects/$id'
+    | '/studio/clients'
     | '/studio/documents'
     | '/studio/finance'
+    | '/studio/inquiries'
     | '/studio/leads'
     | '/studio/materials'
     | '/studio/media'
@@ -386,8 +410,10 @@ export interface FileRouteTypes {
     | '/_authenticated/studio/'
     | '/_authenticated/studio/leads/$id'
     | '/_authenticated/studio/projects/$id'
+    | '/_authenticated/studio/clients/'
     | '/_authenticated/studio/documents/'
     | '/_authenticated/studio/finance/'
+    | '/_authenticated/studio/inquiries/'
     | '/_authenticated/studio/leads/'
     | '/_authenticated/studio/materials/'
     | '/_authenticated/studio/media/'
@@ -514,6 +540,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedStudioWeeklyRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/studio/clients/': {
+      id: '/_authenticated/studio/clients/'
+      path: '/studio/clients'
+      fullPath: '/studio/clients/'
+      preLoaderRoute: typeof AuthenticatedStudioClientsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/studio/documents/': {
       id: '/_authenticated/studio/documents/'
       path: '/studio/documents'
@@ -526,6 +559,13 @@ declare module '@tanstack/react-router' {
       path: '/studio/finance'
       fullPath: '/studio/finance/'
       preLoaderRoute: typeof AuthenticatedStudioFinanceIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/studio/inquiries/': {
+      id: '/_authenticated/studio/inquiries/'
+      path: '/studio/inquiries'
+      fullPath: '/studio/inquiries/'
+      preLoaderRoute: typeof AuthenticatedStudioInquiriesIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/studio/leads/': {
@@ -637,8 +677,10 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedStudioIndexRoute: typeof AuthenticatedStudioIndexRoute
   AuthenticatedStudioLeadsIdRoute: typeof AuthenticatedStudioLeadsIdRoute
   AuthenticatedStudioProjectsIdRoute: typeof AuthenticatedStudioProjectsIdRoute
+  AuthenticatedStudioClientsIndexRoute: typeof AuthenticatedStudioClientsIndexRoute
   AuthenticatedStudioDocumentsIndexRoute: typeof AuthenticatedStudioDocumentsIndexRoute
   AuthenticatedStudioFinanceIndexRoute: typeof AuthenticatedStudioFinanceIndexRoute
+  AuthenticatedStudioInquiriesIndexRoute: typeof AuthenticatedStudioInquiriesIndexRoute
   AuthenticatedStudioLeadsIndexRoute: typeof AuthenticatedStudioLeadsIndexRoute
   AuthenticatedStudioMaterialsIndexRoute: typeof AuthenticatedStudioMaterialsIndexRoute
   AuthenticatedStudioMediaIndexRoute: typeof AuthenticatedStudioMediaIndexRoute
@@ -661,9 +703,12 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedStudioIndexRoute: AuthenticatedStudioIndexRoute,
   AuthenticatedStudioLeadsIdRoute: AuthenticatedStudioLeadsIdRoute,
   AuthenticatedStudioProjectsIdRoute: AuthenticatedStudioProjectsIdRoute,
+  AuthenticatedStudioClientsIndexRoute: AuthenticatedStudioClientsIndexRoute,
   AuthenticatedStudioDocumentsIndexRoute:
     AuthenticatedStudioDocumentsIndexRoute,
   AuthenticatedStudioFinanceIndexRoute: AuthenticatedStudioFinanceIndexRoute,
+  AuthenticatedStudioInquiriesIndexRoute:
+    AuthenticatedStudioInquiriesIndexRoute,
   AuthenticatedStudioLeadsIndexRoute: AuthenticatedStudioLeadsIndexRoute,
   AuthenticatedStudioMaterialsIndexRoute:
     AuthenticatedStudioMaterialsIndexRoute,
