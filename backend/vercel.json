@@ -1,6 +1,7 @@
 {
   "version": 2,
   "name": "right-angle-backend",
+  "regions": ["bom1"],
   "rewrites": [
     {
       "source": "/(.*)",

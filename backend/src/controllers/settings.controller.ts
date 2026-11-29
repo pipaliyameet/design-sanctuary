@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import { getCollection } from "../config/database.js";
 import { ActivityLogDoc, SiteSettingsDoc } from "../models/types.js";
 import { sendSuccess } from "../utils/response.js";
+import { invalidatePublicCache } from "./public.controller.js";
 
 export async function listActivity(req: Request, res: Response, next: NextFunction) {
   try {
@@ -43,6 +44,7 @@ export async function updateSettings(req: Request, res: Response, next: NextFunc
       { upsert: true },
     );
 
+    invalidatePublicCache();
     return sendSuccess(res, { key, value }, "Settings updated.");
   } catch (err) {
     next(err);

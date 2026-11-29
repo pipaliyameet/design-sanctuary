@@ -623,7 +623,30 @@ export async function listPublicMedia(req: Request, res: Response, next: NextFun
     const query: Record<string, any> =
       andConditions.length === 1 ? andConditions[0]! : { $and: andConditions };
 
-    const allItems = await mediaCol.find(query).sort({ homepageOrder: 1, sortOrder: 1, createdAt: -1 }).toArray();
+    const allItems = await mediaCol
+      .find(query)
+      .project({
+        _id: 1,
+        driveFileId: 1,
+        fileName: 1,
+        mediaType: 1,
+        mimeType: 1,
+        driveUrl: 1,
+        url: 1,
+        thumbnailUrl: 1,
+        title: 1,
+        caption: 1,
+        alt: 1,
+        category: 1,
+        projectId: 1,
+        projectTitle: 1,
+        tags: 1,
+        homepageOrder: 1,
+        sortOrder: 1,
+        createdAt: 1,
+      })
+      .sort({ homepageOrder: 1, sortOrder: 1, createdAt: -1 })
+      .toArray();
 
     const seenIds = new Set<string>();
     const seenFileNames = new Set<string>();

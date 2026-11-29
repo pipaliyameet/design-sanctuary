@@ -508,7 +508,9 @@ export function HomePage() {
       {/* =========================================================================
           ARCHITECTURAL FILMS & SPATIAL MOTION STUDY (Live Video Section)
           ========================================================================= */}
-      <ArchitecturalFilmsSection films={(data as any)?.architecturalFilms} />
+      <Suspense fallback={<div className="min-h-[420px] border-t border-border bg-background" />}>
+        <ArchitecturalFilmsSection films={(data as any)?.architecturalFilms} />
+      </Suspense>
 
       {/* =========================================================================
           SECTION 03 — DESIGN IDEAS (Livspace Reference: Screenshot 3)
