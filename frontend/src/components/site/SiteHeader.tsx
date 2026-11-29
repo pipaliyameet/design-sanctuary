@@ -4,7 +4,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Menu,
   X,
-  Search,
   MapPin,
   Heart,
   ShoppingBag,
@@ -66,8 +65,6 @@ const STUDIO_LOCATIONS = [
 
 export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
   const [open, setOpen] = useState(false);
-  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
   const [locationOpen, setLocationOpen] = useState(false);
   const [selectedCity, setSelectedCity] = useState(STUDIO_LOCATIONS[0]);
   const locationRef = useRef<HTMLDivElement>(null);
@@ -116,7 +113,6 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
   // Close menus on route change
   useEffect(() => {
     setOpen(false);
-    setMobileSearchOpen(false);
     setLocationOpen(false);
   }, [currentPath]);
 
@@ -142,17 +138,6 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
       document.body.style.overflow = "unset";
     };
   }, [open]);
-
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      navigate({
-        to: "/gallery",
-        search: { search: searchQuery.trim() } as any,
-      });
-      setOpen(false);
-    }
-  };
 
   return (
     <header className="fixed inset-x-0 top-0 z-50 bg-white border-b border-stone-200/90 shadow-xs transition-all">
@@ -220,23 +205,8 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
           </nav>
         </div>
 
-        {/* Center / Right: Search Input + Location + Icons */}
+        {/* Center / Right: Location + Icons */}
         <div className="flex items-center gap-3 sm:gap-4 lg:gap-6 flex-1 justify-end">
-          {/* Functional Search Bar with Dark Text & Bold Icon */}
-          <form
-            onSubmit={handleSearchSubmit}
-            className="relative flex items-center w-[220px] md:w-[280px] lg:w-[320px] xl:w-[380px]"
-          >
-            <Search className="absolute left-3.5 size-4 text-stone-700 pointer-events-none stroke-[2.3]" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search living room, modular kitchen, materials..."
-              className="w-full h-10 pl-10 pr-3.5 text-xs font-sans font-semibold bg-stone-50 border border-stone-300 rounded-md text-stone-950 placeholder:text-stone-500 placeholder:font-medium focus:outline-none focus:border-stone-900 focus:bg-white transition-all shadow-xs"
-            />
-          </form>
-
           {/* Location Selector (Livspace Style: Pin + City & Pincode with Bold Dark Text) */}
           <div ref={locationRef} className="relative">
             <button
@@ -457,7 +427,6 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
           aria-label="Right Angle Design Studio — Home"
           onClick={() => {
             setOpen(false);
-            setMobileSearchOpen(false);
           }}
           className="flex items-center justify-center shrink-0"
         >
@@ -560,50 +529,12 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
         </div>
       </div>
 
-      {/* Expandable Mobile Search Bar */}
-      {mobileSearchOpen && (
-        <div className="lg:hidden border-t border-stone-200 bg-stone-50 px-3.5 py-2 animate-in slide-in-from-top-1 duration-150">
-          <form onSubmit={handleSearchSubmit} className="relative flex items-center w-full">
-            <Search className="absolute left-3 size-4 text-stone-500 pointer-events-none stroke-[2.3]" />
-            <input
-              type="text"
-              autoFocus
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search living room, modular kitchen, materials..."
-              className="w-full h-9 pl-9 pr-8 text-xs font-sans font-semibold bg-white border border-stone-300 rounded-md text-stone-950 placeholder:text-stone-400 focus:outline-none focus:border-stone-900"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-2.5 text-stone-400 hover:text-stone-700 p-1"
-              >
-                <X className="size-3.5" />
-              </button>
-            )}
-          </form>
-        </div>
-      )}
-
       {/* =======================================================================
           MOBILE & TABLET DRAWER
           ======================================================================= */}
       {open && (
         <div className="fixed inset-x-0 top-[54px] bottom-0 z-50 overflow-y-auto px-6 py-6 flex flex-col justify-between lg:hidden bg-background animate-in fade-in duration-200 border-t border-border">
           <div className="space-y-6">
-            {/* Mobile Search */}
-            <form onSubmit={handleSearchSubmit} className="relative w-full">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search rooms, styles, materials..."
-                className="w-full h-11 pl-10 pr-4 text-xs bg-stone-50 dark:bg-card border border-border rounded-md text-foreground placeholder:text-muted-foreground"
-              />
-            </form>
-
             {/* Mobile Location Selector */}
             <div className="border border-border rounded-lg p-3 bg-card/40">
               <p className="text-[10px] font-mono tracking-widest text-muted-foreground uppercase mb-2">
