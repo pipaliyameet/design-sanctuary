@@ -1358,7 +1358,7 @@ export function MediaLibraryPage() {
                         {(selectedFiles.reduce((acc, f) => acc + f.size, 0) / (1024 * 1024)).toFixed(2)} MB total
                       </span>
                     </div>
-                    <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-40 overflow-y-auto pt-1">
+                    <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-2.5 max-h-60 overflow-y-auto p-1">
                       {filePreviews.map((url, idx) => {
                         const fileItem = uploadProgress?.fileItems?.[idx];
                         const fileStatus = fileItem?.status || uploadProgress?.fileStatuses?.[idx];
@@ -1380,7 +1380,7 @@ export function MediaLibraryPage() {
                                 ? `${selectedFiles[idx]?.name}: ${fileItem.error}`
                                 : selectedFiles[idx]?.name
                             }
-                            className={`group relative aspect-square rounded overflow-hidden border bg-black shadow-xs ${
+                            className={`group relative h-20 w-full rounded overflow-hidden border bg-black shadow-xs ${
                               isSaved
                                 ? "border-emerald-500"
                                 : isFailed
@@ -1563,9 +1563,7 @@ export function MediaLibraryPage() {
 
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
                     <span className="truncate min-w-0 flex-1">
-                      {uploadProgress.processedPercent}% processed · {uploadProgress.successPercent}% successful
-                      {uploadProgress.activeFiles > 0 && ` · ${uploadProgress.activeFiles} active`}
-                      {uploadProgress.pendingFiles > 0 && ` · ${uploadProgress.pendingFiles} pending`}
+                      {uploadProgress.currentFileName || (uploadProgress.failedFiles > 0 ? `${uploadProgress.failedFiles} failed` : "")}
                     </span>
                     <span className="font-mono shrink-0 text-[10px] sm:text-[11px] whitespace-nowrap">
                       {(uploadProgress.uploadedBytes / (1024 * 1024)).toFixed(1)} /{" "}
@@ -1573,35 +1571,9 @@ export function MediaLibraryPage() {
                     </span>
                   </div>
 
-                  {/* Pause / Resume & Retry Failed Controls */}
-                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                    {uploadDevicePhotosMutation.isPending && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          const next = !uploadPausedRef.current;
-                          uploadPausedRef.current = next;
-                          setIsUploadPaused(next);
-                        }}
-                        className="h-7 px-2.5 text-[11px] gap-1 cursor-pointer"
-                      >
-                        {isUploadPaused ? (
-                          <>
-                            <Play className="size-3" />
-                            <span>Resume</span>
-                          </>
-                        ) : (
-                          <>
-                            <Pause className="size-3" />
-                            <span>Pause</span>
-                          </>
-                        )}
-                      </Button>
-                    )}
-
-                    {!uploadDevicePhotosMutation.isPending && uploadProgress.failedFiles > 0 && selectedFiles.length > 0 && (
+                  {/* Retry Failed Control */}
+                  {!uploadDevicePhotosMutation.isPending && uploadProgress.failedFiles > 0 && selectedFiles.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
                       <Button
                         type="button"
                         size="sm"
@@ -1628,13 +1600,13 @@ export function MediaLibraryPage() {
                             },
                           });
                         }}
-                        className="h-7 px-2.5 text-[11px] gap-1 border-destructive/40 text-destructive hover:bg-destructive/10 cursor-pointer"
+                        className="h-7 px-2.5 text-[11px] gap-1 border-destructive/40 bg-background text-destructive hover:bg-destructive hover:text-white hover:border-destructive transition-colors cursor-pointer"
                       >
                         <RotateCcw className="size-3" />
-                        <span>Retry Failed ({selectedFiles.length})</span>
+                        <span>Retry Failed ({uploadProgress.failedFiles})</span>
                       </Button>
-                    )}
-                  </div>
+                    </div>
+                  )}
 
                   {uploadProgress.errors.length > 0 && !uploadDevicePhotosMutation.isPending && (
                     <div className="rounded border border-destructive/30 bg-destructive/10 p-2 text-[11px] text-destructive space-y-0.5 max-h-20 overflow-y-auto">
