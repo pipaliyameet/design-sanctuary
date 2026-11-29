@@ -12,6 +12,9 @@ import {
   buildDriveThumbnailUrl,
   getGoogleDriveClient,
   resetGoogleDriveClient,
+  createResumableUploadSession,
+  queryResumableUploadStatus,
+  finalizeDriveFilePermissions,
 } from "../services/googleDrive.service.js";
 import { sendSuccess, sendError } from "../utils/response.js";
 import { env } from "../config/env.js";
@@ -1499,6 +1502,209 @@ export async function serveLocalMedia(req: Request, res: Response) {
     return fs.createReadStream(foundPath).pipe(res);
   } catch (err: any) {
     return res.status(500).send(err?.message || "Internal server error");
+  }
+}
+
+/**
+ * Step A: Initiate Google Drive Resumable Upload Session (Admin only)
+ */
+export async function initResumableUploadHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { fileName, mimeType, fileSize, projectTitle, visibility = "website" } = req.body || {};
+
+    if (!fileName || typeof fileName !== "string") {
+      return sendError(res, "File name is required.", 400, "MISSING_FILE_NAME");
+    }
+
+    const sizeNum = Number(fileSize || 0);
+    if (!Number.isFinite(sizeNum) || sizeNum <= 0) {
+      return sendError(res, "Valid file size is required.", 400, "INVALID_FILE_SIZE");
+    }
+
+    const rawMime = typeof mimeType === "string" ? mimeType.toLowerCase().trim() : "";
+    const isVideo = ALLOWED_VIDEO_MIMES.includes(rawMime) || rawMime.startsWith("video/") || VIDEO_EXT_REGEX.test(fileName);
+    const isImage = !isVideo && (ALLOWED_IMAGE_MIMES.includes(rawMime) || rawMime.startsWith("image/") || IMAGE_EXT_REGEX.test(fileName));
+
+    if (!isImage && !isVideo) {
+      return sendError(
+        res,
+        `Unsupported file type '${rawMime || "unknown"}'. Supported: JPG, PNG, WEBP, GIF, MP4, WEBM, MOV.`,
+        400,
+        "INVALID_FILE_TYPE",
+      );
+    }
+
+    if (isImage && sizeNum > MAX_IMAGE_SIZE) {
+      return sendError(res, `Image ${fileName} exceeds 50MB limit.`, 400, "FILE_TOO_LARGE");
+    }
+    if (isVideo && sizeNum > MAX_VIDEO_SIZE) {
+      return sendError(res, `Video ${fileName} exceeds 150MB limit.`, 400, "FILE_TOO_LARGE");
+    }
+
+    const sanitizedName = fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const cleanFileName = `${Date.now()}-${sanitizedName}`;
+    const mediaType: "image" | "video" = isVideo ? "video" : "image";
+    const resolvedMime = rawMime || (isVideo ? "video/mp4" : "image/jpeg");
+
+    const originHeader = typeof req.headers.origin === "string" ? req.headers.origin : env.FRONTEND_URL;
+
+    const session = await createResumableUploadSession({
+      fileName: cleanFileName,
+      mimeType: resolvedMime,
+      fileSize: sizeNum,
+      projectTitle: projectTitle || "General",
+      mediaType,
+      origin: originHeader,
+    });
+
+    return sendSuccess(res, {
+      sessionUrl: session.sessionUrl,
+      cleanFileName: session.cleanFileName,
+      targetFolderId: session.targetFolderId,
+      mediaType,
+      isPublic: visibility === "website" || visibility === "client_only",
+    });
+  } catch (err: any) {
+    const msg = err?.message || "Failed to initialize Google Drive upload session.";
+    if (msg.includes("quota") || msg.includes("storageQuotaExceeded")) {
+      return sendError(res, "Google Drive quota exceeded.", 507, "DRIVE_QUOTA_EXCEEDED");
+    }
+    if (msg.includes("invalid_grant") || msg.includes("401")) {
+      return sendError(res, "Google Drive authentication expired.", 401, "DRIVE_AUTH_EXPIRED");
+    }
+    return next(err);
+  }
+}
+
+/**
+ * Step B helper: Query last confirmed byte offset from Google Drive resumable session
+ */
+export async function resumableUploadStatusHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { sessionUrl, totalSize } = req.body || {};
+    if (!sessionUrl || typeof sessionUrl !== "string") {
+      return sendError(res, "sessionUrl is required.", 400, "MISSING_SESSION_URL");
+    }
+    const totalNum = Number(totalSize || 0);
+    if (!Number.isFinite(totalNum) || totalNum <= 0) {
+      return sendError(res, "Valid totalSize is required.", 400, "INVALID_FILE_SIZE");
+    }
+
+    const status = await queryResumableUploadStatus(sessionUrl, totalNum);
+    return sendSuccess(res, status);
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Step D: Idempotent finalization — set Drive permissions and save MongoDB metadata
+ */
+export async function completeResumableUploadHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    const {
+      driveFileId,
+      fileName,
+      mimeType,
+      size,
+      projectId,
+      projectTitle,
+      roomId,
+      category = "Living & Salon",
+      title,
+      caption,
+      alt,
+      tags,
+      visibility = "website",
+      isFeatured = false,
+      isHomepageVisible = true,
+      homepageOrder,
+      sortOrder = 0,
+    } = req.body || {};
+
+    if (!driveFileId || typeof driveFileId !== "string") {
+      return sendError(res, "driveFileId is required.", 400, "MISSING_DRIVE_FILE_ID");
+    }
+
+    const cleanId = driveFileId.trim();
+    const mediaCol = await getCollection<MediaDoc>("media");
+
+    // Idempotency guard: never create duplicate MongoDB records for the same Drive file
+    const existing = await mediaCol.findOne({ driveFileId: cleanId });
+    if (existing) {
+      return sendSuccess(
+        res,
+        {
+          ...existing,
+          id: String(existing._id),
+          _id: String(existing._id),
+        },
+        "Media metadata already recorded.",
+        200,
+      );
+    }
+
+    const isVideo =
+      (typeof mimeType === "string" && mimeType.toLowerCase().startsWith("video/")) ||
+      (typeof fileName === "string" && VIDEO_EXT_REGEX.test(fileName));
+    const mediaType: "image" | "video" = isVideo ? "video" : "image";
+    const isPublic = visibility === "website" || visibility === "client_only";
+
+    const driveMeta = await finalizeDriveFilePermissions(cleanId, isPublic);
+
+    const parsedTags = Array.isArray(tags)
+      ? tags
+      : typeof tags === "string"
+        ? tags.split(",").map((t: string) => t.trim()).filter(Boolean)
+        : ["Google Drive Vault", "Studio Photography"];
+
+    const displayName = typeof fileName === "string" && fileName.trim() ? fileName.trim() : `Media-${cleanId}`;
+    const itemTitle =
+      typeof title === "string" && title.trim()
+        ? title.trim()
+        : displayName.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " ");
+
+    const now = new Date();
+    const mediaDoc: any = {
+      projectId: projectId || "altamount-penthouse",
+      projectTitle: projectTitle || "The Altamount Penthouse",
+      roomId: roomId || null,
+      fileName: displayName,
+      title: itemTitle,
+      caption: caption || itemTitle,
+      alt: alt || caption || itemTitle,
+      category: category || (isVideo ? "Videos" : "Living & Salon"),
+      mediaType,
+      mimeType: mimeType || (isVideo ? "video/mp4" : "image/jpeg"),
+      size: Number(size || 0),
+      driveFileId: cleanId,
+      driveFolderId: driveMeta.driveFolderId || env.GOOGLE_DRIVE_ROOT_FOLDER_ID,
+      driveUrl: driveMeta.directUrl,
+      thumbnailUrl: driveMeta.thumbnailUrl,
+      webViewLink: driveMeta.webViewLink,
+      webContentLink: driveMeta.webContentLink,
+      tags: parsedTags,
+      visibility,
+      isFeatured: isFeatured === true || isFeatured === "true",
+      isHomepageVisible: isHomepageVisible !== false && isHomepageVisible !== "false",
+      homepageOrder: homepageOrder !== undefined ? Number(homepageOrder) : 999,
+      sortOrder: Number(sortOrder || 0),
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const insertRes = await mediaCol.insertOne(mediaDoc);
+    const created = {
+      ...mediaDoc,
+      _id: String(insertRes.insertedId),
+      id: String(insertRes.insertedId),
+    };
+
+    invalidatePublicCache();
+
+    return sendSuccess(res, created, "Uploaded to Google Drive and saved to MongoDB.", 201);
+  } catch (err) {
+    next(err);
   }
 }
 

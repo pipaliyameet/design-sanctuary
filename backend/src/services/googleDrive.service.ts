@@ -586,3 +586,208 @@ export function buildDriveThumbnailUrl(fileId: string, size = 1600): string {
   }
   return `https://drive.google.com/thumbnail?id=${fileId}&sz=w${size}`;
 }
+
+/**
+ * Initiates a Google Drive Resumable Upload session so the browser can upload
+ * large files in 8MB chunks directly to Google Drive, bypassing serverless payload limits.
+ */
+export async function createResumableUploadSession(params: {
+  fileName: string;
+  mimeType: string;
+  fileSize: number;
+  projectTitle?: string;
+  mediaType?: "image" | "video";
+  origin?: string;
+}): Promise<{
+  sessionUrl: string;
+  targetFolderId: string;
+  cleanFileName: string;
+}> {
+  const clients = getAvailableDriveClients();
+  if (clients.length === 0) {
+    throw new Error("Google Drive authentication is not configured.");
+  }
+
+  const mediaType = params.mediaType || (params.mimeType.startsWith("video/") ? "video" : "image");
+  let lastError: any = null;
+
+  for (const { name, client } of clients) {
+    try {
+      const authClient: any = (client as any).context?._options?.auth;
+      const tokenResponse = await authClient?.getAccessToken?.();
+      const accessToken = typeof tokenResponse === "string" ? tokenResponse : tokenResponse?.token;
+      if (!accessToken) {
+        throw new Error(`Unable to acquire access token from ${name}`);
+      }
+
+      const targetFolderId = await resolveTargetFolder({
+        projectTitle: params.projectTitle,
+        mediaType,
+        driveClient: client,
+      });
+
+      const parents = targetFolderId && targetFolderId !== "root" ? [targetFolderId] : undefined;
+      const headers: Record<string, string> = {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json; charset=UTF-8",
+        "X-Upload-Content-Type": params.mimeType,
+        "X-Upload-Content-Length": String(params.fileSize),
+      };
+      if (params.origin) {
+        headers.Origin = params.origin;
+      }
+
+      const initRes = await fetch(
+        "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id,name,mimeType,size,webViewLink,webContentLink",
+        {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            name: params.fileName,
+            mimeType: params.mimeType,
+            ...(parents ? { parents } : {}),
+          }),
+        },
+      );
+
+      if (!initRes.ok) {
+        const errText = await initRes.text().catch(() => "");
+        if (initRes.status === 401 || initRes.status === 403 || initRes.status === 404) {
+          throw new Error(`Google Drive rejected session init (${initRes.status}): ${errText.slice(0, 160)}`);
+        }
+        throw new Error(`Google Drive session error (${initRes.status})`);
+      }
+
+      const sessionUrl = initRes.headers.get("location");
+      if (!sessionUrl) {
+        throw new Error("Google Drive did not return a resumable upload session URL.");
+      }
+
+      return {
+        sessionUrl,
+        targetFolderId,
+        cleanFileName: params.fileName,
+      };
+    } catch (err: any) {
+      lastError = err;
+      console.warn(`[Google Drive] Resumable session init failed for ${name}:`, err?.message);
+    }
+  }
+
+  throw lastError || new Error("Failed to initiate Google Drive resumable upload session.");
+}
+
+/**
+ * Queries Google Drive resumable upload status server-side to determine
+ * the exact last confirmed byte offset (since Range header is not CORS-exposed).
+ */
+export async function queryResumableUploadStatus(
+  sessionUrl: string,
+  totalSize: number,
+): Promise<{
+  completed: boolean;
+  expired: boolean;
+  uploadedBytes: number;
+  fileId?: string;
+}> {
+  if (!sessionUrl.startsWith("https://www.googleapis.com/upload/drive/v3/files")) {
+    throw new Error("Invalid Google Drive resumable session URL.");
+  }
+
+  const res = await fetch(sessionUrl, {
+    method: "PUT",
+    headers: {
+      "Content-Range": `bytes */${totalSize}`,
+    },
+  });
+
+  if (res.status === 200 || res.status === 201) {
+    const data: any = await res.json().catch(() => ({}));
+    return {
+      completed: true,
+      expired: false,
+      uploadedBytes: totalSize,
+      fileId: data?.id,
+    };
+  }
+
+  if (res.status === 308) {
+    const rangeHeader = res.headers.get("range");
+    if (rangeHeader) {
+      const match = rangeHeader.match(/bytes=0-(\d+)/);
+      if (match?.[1]) {
+        return {
+          completed: false,
+          expired: false,
+          uploadedBytes: parseInt(match[1], 10) + 1,
+        };
+      }
+    }
+    return {
+      completed: false,
+      expired: false,
+      uploadedBytes: 0,
+    };
+  }
+
+  if (res.status === 404 || res.status === 410) {
+    return {
+      completed: false,
+      expired: true,
+      uploadedBytes: 0,
+    };
+  }
+
+  throw new Error(`Unexpected Drive upload status response: ${res.status}`);
+}
+
+/**
+ * Sets public read permissions (when visible) and retrieves Drive file links.
+ */
+export async function finalizeDriveFilePermissions(
+  fileId: string,
+  isPublic: boolean,
+): Promise<{
+  fileId: string;
+  driveFolderId?: string;
+  directUrl: string;
+  thumbnailUrl: string;
+  webViewLink?: string | null;
+  webContentLink?: string | null;
+}> {
+  const drive = getGoogleDriveClient();
+  if (drive && isPublic) {
+    try {
+      await drive.permissions.create({
+        fileId,
+        requestBody: { role: "reader", type: "anyone" },
+        supportsAllDrives: true,
+      });
+    } catch (permErr: any) {
+      console.warn(`[Google Drive] Permission note for ${fileId}:`, permErr?.message);
+    }
+  }
+
+  let meta: any = {};
+  if (drive) {
+    try {
+      const res = await drive.files.get({
+        fileId,
+        fields: "id, name, parents, webViewLink, webContentLink",
+        supportsAllDrives: true,
+      });
+      meta = res.data || {};
+    } catch {
+      // non-fatal
+    }
+  }
+
+  return {
+    fileId,
+    driveFolderId: Array.isArray(meta.parents) ? meta.parents[0] : undefined,
+    directUrl: buildDriveDirectUrl(fileId),
+    thumbnailUrl: buildDriveThumbnailUrl(fileId),
+    webViewLink: meta.webViewLink || `https://drive.google.com/file/d/${fileId}/view`,
+    webContentLink: meta.webContentLink || `https://drive.google.com/uc?id=${fileId}&export=download`,
+  };
+}

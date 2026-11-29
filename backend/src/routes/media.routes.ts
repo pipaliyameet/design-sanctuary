@@ -3,6 +3,9 @@ import {
   getHomepageMedia,
   getDriveStatusHandler,
   uploadMedia,
+  initResumableUploadHandler,
+  resumableUploadStatusHandler,
+  completeResumableUploadHandler,
   createMedia,
   listMedia,
   getMediaById,
@@ -47,6 +50,9 @@ router.patch("/categories/:id", requireAuth, requireStaff, updateMediaCategory);
 router.delete("/categories/:id", requireAuth, requireStaff, deleteMediaCategory);
 
 // Authenticated owner media management
+router.post("/resumable-session", requireAuth, requireStaff, initResumableUploadHandler);
+router.post("/resumable-status", requireAuth, requireStaff, resumableUploadStatusHandler);
+router.post("/resumable-complete", requireAuth, requireStaff, completeResumableUploadHandler);
 router.post("/upload", requireAuth, requireStaff, upload.any(), uploadMedia);
 router.post("/bulk-delete", requireAuth, requireStaff, bulkDeleteMedia);
 router.post("/", requireAuth, requireStaff, createMedia);

@@ -37,6 +37,9 @@ import {
   Square,
   HardDrive,
   Film,
+  Pause,
+  Play,
+  RotateCcw,
 } from "lucide-react";
 import {
   getStudioMediaAssets,
@@ -45,7 +48,7 @@ import {
   bulkDeleteStudioMediaAssets,
   updateStudioMedia,
 } from "@/lib/studio-admin.functions";
-import { mediaService, type UploadBatchProgress } from "@/services/media.service";
+import { mediaService, type UploadBatchProgress, type UploadQueueFileItem } from "@/services/media.service";
 import { Progress } from "@/components/ui/progress";
 import {
   AppShell,
@@ -185,6 +188,10 @@ export function MediaLibraryPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadProgress, setUploadProgress] = useState<UploadBatchProgress | null>(null);
   const uploadAbortRef = useRef<AbortController | null>(null);
+  const [isUploadPaused, setIsUploadPaused] = useState(false);
+  const uploadPausedRef = useRef(false);
+  const cancelledIndicesRef = useRef<Set<number>>(new Set());
+  const existingQueueItemsRef = useRef<UploadQueueFileItem[]>([]);
 
   // Add Photo Form State
   const [driveInput, setDriveInput] = useState("");
@@ -205,6 +212,10 @@ export function MediaLibraryPage() {
   const resetForm = () => {
     uploadAbortRef.current?.abort();
     uploadAbortRef.current = null;
+    uploadPausedRef.current = false;
+    setIsUploadPaused(false);
+    cancelledIndicesRef.current.clear();
+    existingQueueItemsRef.current = [];
     setUploadProgress(null);
     setSelectedFiles([]);
     filePreviews.forEach((url) => {
@@ -239,6 +250,10 @@ export function MediaLibraryPage() {
 
     setSelectedFiles(filesArray);
     setUploadProgress(null);
+    existingQueueItemsRef.current = [];
+    cancelledIndicesRef.current.clear();
+    uploadPausedRef.current = false;
+    setIsUploadPaused(false);
     const newPreviews = filesArray.map((f) => URL.createObjectURL(f));
     setFilePreviews(newPreviews);
 
@@ -297,31 +312,28 @@ export function MediaLibraryPage() {
     return "";
   }, [extractedDriveFileId, driveInput]);
 
-  // Mutation to Upload Device Photos to Google Drive with Live Progress Bar
+  // Mutation to Upload Device Photos to Google Drive via Direct Resumable Chunks
   const uploadDevicePhotosMutation = useMutation({
-    mutationFn: async (payload: { files: File[]; metadata: any }) => {
+    mutationFn: async (payload: { files: File[]; metadata: any; existingItems?: UploadQueueFileItem[] }) => {
       const controller = new AbortController();
       uploadAbortRef.current = controller;
-      setUploadProgress({
-        totalFiles: payload.files.length,
-        completedFiles: 0,
-        failedFiles: 0,
-        totalBytes: payload.files.reduce((sum, f) => sum + (f.size || 1), 0),
-        uploadedBytes: 0,
-        percent: 0,
-        currentFileName: payload.files[0]?.name || "",
-        fileStatuses: payload.files.map(() => "pending"),
-        errors: [],
-      });
+      uploadPausedRef.current = false;
+      setIsUploadPaused(false);
+      cancelledIndicesRef.current.clear();
 
       return mediaService.uploadBatchWithProgress(payload.files, payload.metadata, {
-        concurrency: 4,
+        concurrency: 2,
         signal: controller.signal,
+        isPaused: () => uploadPausedRef.current,
+        cancelledIndices: cancelledIndicesRef.current,
+        existingItems: payload.existingItems,
         onProgress: (progress) => setUploadProgress(progress),
       });
     },
     onSuccess: (res) => {
       uploadAbortRef.current = null;
+      uploadPausedRef.current = false;
+      setIsUploadPaused(false);
       if (res.uploadedItems.length > 0) {
         queryClient.invalidateQueries({ queryKey: ["studio", "media"] });
         queryClient.invalidateQueries({ queryKey: ["media", "categories"] });
@@ -344,13 +356,30 @@ export function MediaLibraryPage() {
 
       if (res.failedItems.length > 0) {
         const failedFilesOnly = res.failedItems.map((f) => f.file);
-        filePreviews.forEach((url) => {
-          if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+        const failedIndices = new Set(
+          res.fileItems.filter((fi) => fi.status === "failed").map((fi) => fi.index),
+        );
+        // Revoke previews for files that already succeeded
+        filePreviews.forEach((url, idx) => {
+          if (!failedIndices.has(idx) && url.startsWith("blob:")) {
+            URL.revokeObjectURL(url);
+          }
         });
+        existingQueueItemsRef.current = res.failedItems.map((f, idx) => ({
+          index: idx,
+          file: f.file,
+          fileName: f.file.name,
+          fileSize: f.file.size || 1,
+          uploadedBytes: f.driveFileId ? f.file.size || 1 : 0,
+          progress: f.driveFileId ? 95 : 0,
+          status: "failed",
+          error: f.message,
+          driveFileId: f.driveFileId,
+        }));
         setSelectedFiles(failedFilesOnly);
         setFilePreviews(failedFilesOnly.map((f) => URL.createObjectURL(f)));
         toast.error(
-          `${res.uploadedItems.length} photo(s) uploaded, ${res.failedItems.length} failed. You can retry the remaining photos.`,
+          `${res.uploadedItems.length} photo(s) saved, ${res.failedItems.length} failed. Click "Retry Failed" to resume.`,
         );
         return;
       }
@@ -363,6 +392,8 @@ export function MediaLibraryPage() {
     },
     onError: (err: any) => {
       uploadAbortRef.current = null;
+      uploadPausedRef.current = false;
+      setIsUploadPaused(false);
       toast.error(err?.message || "Failed to upload photos to Google Drive.");
     },
   });
@@ -628,6 +659,7 @@ export function MediaLibraryPage() {
     }
     uploadDevicePhotosMutation.mutate({
       files: selectedFiles,
+      existingItems: existingQueueItemsRef.current,
       metadata: {
         title: photoTitle.trim() || selectedFiles[0]?.name || "Architectural Work",
         caption: photoCaption.trim() || photoTitle.trim() || "Architectural View",
@@ -1326,20 +1358,38 @@ export function MediaLibraryPage() {
                         {(selectedFiles.reduce((acc, f) => acc + f.size, 0) / (1024 * 1024)).toFixed(2)} MB total
                       </span>
                     </div>
-                    <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-36 overflow-y-auto pt-1">
+                    <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-40 overflow-y-auto pt-1">
                       {filePreviews.map((url, idx) => {
-                        const fileStatus = uploadProgress?.fileStatuses[idx];
+                        const fileItem = uploadProgress?.fileItems?.[idx];
+                        const fileStatus = fileItem?.status || uploadProgress?.fileStatuses?.[idx];
+                        const filePct = fileItem?.progress ?? 0;
+                        const isSaved = fileStatus === "saved";
+                        const isFailed = fileStatus === "failed";
+                        const isActive =
+                          fileStatus === "preparing" ||
+                          fileStatus === "uploading" ||
+                          fileStatus === "retrying" ||
+                          fileStatus === "processing";
+                        const isCancelled = fileStatus === "cancelled";
+
                         return (
                           <div
                             key={idx}
+                            title={
+                              fileItem?.error
+                                ? `${selectedFiles[idx]?.name}: ${fileItem.error}`
+                                : selectedFiles[idx]?.name
+                            }
                             className={`group relative aspect-square rounded overflow-hidden border bg-black shadow-xs ${
-                              fileStatus === "done"
+                              isSaved
                                 ? "border-emerald-500"
-                                : fileStatus === "error"
+                                : isFailed
                                   ? "border-destructive"
-                                  : fileStatus === "uploading"
+                                  : isActive
                                     ? "border-accent ring-1 ring-accent"
-                                    : "border-border"
+                                    : isCancelled
+                                      ? "border-border opacity-50"
+                                      : "border-border"
                             }`}
                           >
                             {selectedFiles[idx] &&
@@ -1367,35 +1417,50 @@ export function MediaLibraryPage() {
                               />
                             )}
 
-                            {fileStatus === "uploading" && (
-                              <div className="absolute inset-0 bg-black/55 flex items-center justify-center">
-                                <RefreshCw className="size-4 text-white animate-spin" />
+                            {isActive && (
+                              <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center gap-0.5">
+                                <RefreshCw className="size-3.5 text-white animate-spin" />
+                                <span className="text-[9px] font-mono text-white font-semibold">
+                                  {fileStatus === "retrying"
+                                    ? "Retry"
+                                    : fileStatus === "processing"
+                                      ? "Save"
+                                      : `${filePct}%`}
+                                </span>
                               </div>
                             )}
 
-                            {fileStatus === "done" && (
+                            {isSaved && (
                               <div className="absolute top-1 left-1 z-10 flex size-5 items-center justify-center rounded-full bg-emerald-600 text-white shadow">
                                 <Check className="size-3 stroke-[3]" />
                               </div>
                             )}
 
-                            {fileStatus === "error" && (
+                            {isFailed && (
                               <div className="absolute top-1 left-1 z-10 flex size-5 items-center justify-center rounded-full bg-destructive text-white shadow">
                                 <AlertTriangle className="size-3" />
                               </div>
                             )}
 
-                            {/* Cross button to cancel / remove this photo */}
-                            {!uploadDevicePhotosMutation.isPending && (
+                            {/* Remove / Cancel single file */}
+                            {!isSaved && !isCancelled && (
                               <button
                                 type="button"
                                 onClick={(e) => {
                                   e.preventDefault();
                                   e.stopPropagation();
-                                  handleRemoveSelectedFile(idx);
+                                  if (uploadDevicePhotosMutation.isPending) {
+                                    cancelledIndicesRef.current.add(idx);
+                                  } else {
+                                    handleRemoveSelectedFile(idx);
+                                  }
                                 }}
-                                title="Remove this photo"
-                                aria-label="Remove photo"
+                                title={
+                                  uploadDevicePhotosMutation.isPending
+                                    ? "Cancel this upload"
+                                    : "Remove this photo"
+                                }
+                                aria-label="Remove or cancel photo"
                                 className="absolute top-1 right-1 z-10 flex size-5 items-center justify-center rounded-full bg-black/85 text-white hover:bg-destructive hover:text-white transition-all shadow-md border border-white/30 cursor-pointer"
                               >
                                 <X className="size-3" />
@@ -1454,13 +1519,17 @@ export function MediaLibraryPage() {
                 />
               </div>
 
-              {/* Live Upload Progress Loader Bar */}
+              {/* Live Resumable Upload Progress Panel */}
               {uploadProgress && (
-                <div className="rounded-lg border border-accent/40 bg-accent/10 p-3 sm:p-3.5 space-y-2 text-xs">
+                <div className="rounded-lg border border-accent/40 bg-accent/10 p-3 sm:p-3.5 space-y-2.5 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 sm:gap-2 font-medium text-foreground min-w-0">
                       {uploadDevicePhotosMutation.isPending ? (
-                        <RefreshCw className="size-3.5 text-accent animate-spin shrink-0" />
+                        isUploadPaused ? (
+                          <Pause className="size-3.5 text-amber-600 shrink-0" />
+                        ) : (
+                          <RefreshCw className="size-3.5 text-accent animate-spin shrink-0" />
+                        )
                       ) : uploadProgress.failedFiles > 0 ? (
                         <AlertTriangle className="size-3.5 text-destructive shrink-0" />
                       ) : (
@@ -1468,17 +1537,18 @@ export function MediaLibraryPage() {
                       )}
                       <span className="truncate">
                         {uploadDevicePhotosMutation.isPending
-                          ? "Uploading to Drive…"
+                          ? isUploadPaused
+                            ? "Upload paused"
+                            : "Uploading directly to Google Drive…"
                           : uploadProgress.failedFiles > 0
-                            ? "Finished with errors"
+                            ? `${uploadProgress.savedFiles} saved, ${uploadProgress.failedFiles} failed`
                             : "All photos uploaded"}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-1.5 font-mono text-[11px] shrink-0">
                       <span className="font-semibold text-foreground whitespace-nowrap">
-                        {uploadProgress.completedFiles} / {uploadProgress.totalFiles}
-                        <span className="hidden sm:inline"> photos</span>
+                        {uploadProgress.savedFiles} / {uploadProgress.totalFiles} saved
                       </span>
                       <span className="rounded bg-accent/20 px-1.5 py-0.5 text-accent font-bold">
                         {uploadProgress.percent}%
@@ -1491,21 +1561,79 @@ export function MediaLibraryPage() {
                     className="h-2.5 bg-background/80 border border-border/60"
                   />
 
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
                     <span className="truncate min-w-0 flex-1">
-                      {uploadDevicePhotosMutation.isPending && uploadProgress.currentFileName
-                        ? uploadProgress.currentFileName
-                        : `${uploadProgress.completedFiles} saved`}
-                      {uploadProgress.failedFiles > 0 && (
-                        <span className="ml-1.5 text-destructive font-medium">
-                          • {uploadProgress.failedFiles} failed
-                        </span>
-                      )}
+                      {uploadProgress.processedPercent}% processed · {uploadProgress.successPercent}% successful
+                      {uploadProgress.activeFiles > 0 && ` · ${uploadProgress.activeFiles} active`}
+                      {uploadProgress.pendingFiles > 0 && ` · ${uploadProgress.pendingFiles} pending`}
                     </span>
                     <span className="font-mono shrink-0 text-[10px] sm:text-[11px] whitespace-nowrap">
                       {(uploadProgress.uploadedBytes / (1024 * 1024)).toFixed(1)} /{" "}
                       {(uploadProgress.totalBytes / (1024 * 1024)).toFixed(1)} MB
                     </span>
+                  </div>
+
+                  {/* Pause / Resume & Retry Failed Controls */}
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    {uploadDevicePhotosMutation.isPending && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          const next = !uploadPausedRef.current;
+                          uploadPausedRef.current = next;
+                          setIsUploadPaused(next);
+                        }}
+                        className="h-7 px-2.5 text-[11px] gap-1 cursor-pointer"
+                      >
+                        {isUploadPaused ? (
+                          <>
+                            <Play className="size-3" />
+                            <span>Resume</span>
+                          </>
+                        ) : (
+                          <>
+                            <Pause className="size-3" />
+                            <span>Pause</span>
+                          </>
+                        )}
+                      </Button>
+                    )}
+
+                    {!uploadDevicePhotosMutation.isPending && uploadProgress.failedFiles > 0 && selectedFiles.length > 0 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          uploadDevicePhotosMutation.mutate({
+                            files: selectedFiles,
+                            existingItems: existingQueueItemsRef.current,
+                            metadata: {
+                              title: photoTitle.trim() || selectedFiles[0]?.name || "Architectural Work",
+                              caption: photoCaption.trim() || photoTitle.trim() || "Architectural View",
+                              alt: photoCaption.trim() || photoTitle.trim(),
+                              category: photoCategory,
+                              projectId: photoProject,
+                              projectTitle:
+                                photoProject === "custom"
+                                  ? customProjectTitle.trim() || "General"
+                                  : POPULAR_PROJECTS.find((p) => p.id === photoProject)?.title || "General",
+                              visibility: publishToWebsite ? "website" : "studio_only",
+                              isFeatured: featureOnHomepage,
+                              isHomepageVisible: featureOnHomepage,
+                              homepageOrder: homepageOrderInput,
+                              tags: [photoCategory, "Google Drive Vault", "Studio Photography"],
+                            },
+                          });
+                        }}
+                        className="h-7 px-2.5 text-[11px] gap-1 border-destructive/40 text-destructive hover:bg-destructive/10 cursor-pointer"
+                      >
+                        <RotateCcw className="size-3" />
+                        <span>Retry Failed ({selectedFiles.length})</span>
+                      </Button>
+                    )}
                   </div>
 
                   {uploadProgress.errors.length > 0 && !uploadDevicePhotosMutation.isPending && (

@@ -17,18 +17,181 @@ export interface UploadMetadata {
   isCover?: boolean;
 }
 
-export type UploadFileStatus = "pending" | "uploading" | "done" | "error";
+export type UploadFileStatus =
+  | "pending"
+  | "preparing"
+  | "uploading"
+  | "paused"
+  | "retrying"
+  | "processing"
+  | "saved"
+  | "failed"
+  | "cancelled";
+
+export interface UploadQueueFileItem {
+  index: number;
+  file: File;
+  fileName: string;
+  fileSize: number;
+  uploadedBytes: number;
+  progress: number;
+  status: UploadFileStatus;
+  error?: string;
+  driveFileId?: string;
+  sessionUrl?: string;
+}
 
 export interface UploadBatchProgress {
   totalFiles: number;
   completedFiles: number;
+  savedFiles: number;
   failedFiles: number;
+  pendingFiles: number;
+  activeFiles: number;
+  pausedFiles: number;
+  cancelledFiles: number;
   totalBytes: number;
   uploadedBytes: number;
   percent: number;
+  processedPercent: number;
+  successPercent: number;
   currentFileName: string;
+  isPaused: boolean;
   fileStatuses: UploadFileStatus[];
+  fileItems: UploadQueueFileItem[];
   errors: Array<{ fileName: string; message: string }>;
+}
+
+const RESUMABLE_CHUNK_SIZE = 8 * 1024 * 1024; // 8 MB (exact multiple of 256 KB as required by Google Drive)
+const MAX_RETRY_ATTEMPTS = 4;
+
+function classifyUploadError(err: any, stage: "session" | "drive" | "metadata"): string {
+  const status = err?.status || err?.statusCode || 0;
+  const code = err?.code || "";
+  const raw = String(err?.message || "").trim();
+
+  if (status === 401 || code === "DRIVE_AUTH_EXPIRED" || raw.includes("Authentication expired")) {
+    return "Authentication expired — please sign in again.";
+  }
+  if (status === 507 || code === "DRIVE_QUOTA_EXCEEDED" || raw.toLowerCase().includes("quota")) {
+    return "Google Drive quota exceeded.";
+  }
+  if (code === "FILE_TOO_LARGE" || status === 413) {
+    return raw || "File too large.";
+  }
+  if (code === "INVALID_FILE_TYPE") {
+    return raw || "Unsupported file type.";
+  }
+  if (stage === "metadata") {
+    return raw ? `Database metadata creation failed: ${raw}` : "Database metadata creation failed (Drive file saved).";
+  }
+  if (status === 0 || raw.toLowerCase().includes("network") || raw.toLowerCase().includes("interrupted")) {
+    return "Upload interrupted — check your connection and retry.";
+  }
+  if (stage === "drive" && status >= 400 && status < 500) {
+    return raw || `Google Drive rejected the request (${status}).`;
+  }
+  if (stage === "session" && status === 0) {
+    return "Backend connection failed while creating upload session.";
+  }
+  return raw || "Upload failed.";
+}
+
+function isPermanentUploadError(err: any): boolean {
+  const status = err?.status || err?.statusCode || 0;
+  const code = err?.code || "";
+  if (
+    code === "INVALID_FILE_TYPE" ||
+    code === "FILE_TOO_LARGE" ||
+    code === "DRIVE_QUOTA_EXCEEDED" ||
+    code === "DRIVE_AUTH_EXPIRED" ||
+    status === 400 ||
+    status === 401 ||
+    status === 403 ||
+    status === 413 ||
+    status === 507
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function uploadChunkToDrive(
+  sessionUrl: string,
+  chunk: Blob,
+  start: number,
+  end: number,
+  totalSize: number,
+  mimeType: string,
+  options: {
+    signal?: AbortSignal;
+    onChunkProgress?: (loadedInChunk: number) => void;
+  },
+): Promise<{ status: number; fileId?: string }> {
+  return new Promise((resolve, reject) => {
+    if (options.signal?.aborted) {
+      reject(new DOMException("Upload cancelled", "AbortError"));
+      return;
+    }
+
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", sessionUrl, true);
+    xhr.setRequestHeader("Content-Type", mimeType || "application/octet-stream");
+    xhr.setRequestHeader("Content-Range", `bytes ${start}-${end}/${totalSize}`);
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && options.onChunkProgress) {
+        options.onChunkProgress(event.loaded);
+      }
+    };
+
+    const onAbort = () => xhr.abort();
+    options.signal?.addEventListener("abort", onAbort, { once: true });
+    const cleanup = () => options.signal?.removeEventListener("abort", onAbort);
+
+    xhr.onabort = () => {
+      cleanup();
+      reject(new DOMException("Upload cancelled", "AbortError"));
+    };
+
+    xhr.onerror = () => {
+      cleanup();
+      const err: any = new Error("Upload interrupted");
+      err.status = 0;
+      reject(err);
+    };
+
+    xhr.ontimeout = () => {
+      cleanup();
+      const err: any = new Error("Upload chunk timed out");
+      err.status = 0;
+      reject(err);
+    };
+
+    xhr.onload = () => {
+      cleanup();
+      if (xhr.status === 308) {
+        resolve({ status: 308 });
+        return;
+      }
+      if (xhr.status === 200 || xhr.status === 201) {
+        let parsed: any = {};
+        try {
+          parsed = JSON.parse(xhr.responseText || "{}");
+        } catch {
+          parsed = {};
+        }
+        resolve({ status: xhr.status, fileId: parsed?.id });
+        return;
+      }
+      const err: any = new Error(`Google Drive rejected chunk (${xhr.status})`);
+      err.status = xhr.status;
+      reject(err);
+    };
+
+    xhr.timeout = 120000; // 2 min per 8MB chunk
+    xhr.send(chunk);
+  });
 }
 
 function buildUploadFormData(fileOrFiles: File | File[], metadata: UploadMetadata): FormData {
@@ -97,47 +260,114 @@ export const mediaService = {
     options?: {
       concurrency?: number;
       signal?: AbortSignal;
+      isPaused?: () => boolean;
+      cancelledIndices?: Set<number>;
+      existingItems?: UploadQueueFileItem[];
       onProgress?: (progress: UploadBatchProgress) => void;
     },
   ): Promise<{
     uploadedItems: MediaItem[];
-    failedItems: Array<{ file: File; message: string }>;
+    failedItems: Array<{ file: File; message: string; driveFileId?: string }>;
     cancelled: boolean;
+    fileItems: UploadQueueFileItem[];
   }> {
     const totalFiles = files.length;
     const totalBytes = files.reduce((sum, f) => sum + (f.size || 1), 0);
-    const fileStatuses: UploadFileStatus[] = files.map(() => "pending");
-    const fileProgressFraction: number[] = files.map(() => 0);
-    const errors: Array<{ fileName: string; message: string }> = [];
-    const uploadedItems: MediaItem[] = [];
-    const failedItems: Array<{ file: File; message: string }> = [];
+    const fileItems: UploadQueueFileItem[] = files.map((file, idx) => {
+      const prev = options?.existingItems?.[idx];
+      if (prev && prev.file === file && prev.status === "saved") {
+        return { ...prev };
+      }
+      return {
+        index: idx,
+        file,
+        fileName: file.name,
+        fileSize: file.size || 1,
+        uploadedBytes: prev?.driveFileId ? file.size || 1 : 0,
+        progress: prev?.driveFileId ? 95 : 0,
+        status: "pending",
+        driveFileId: prev?.driveFileId,
+        sessionUrl: prev?.sessionUrl,
+      };
+    });
 
-    let completedFiles = 0;
-    let failedFiles = 0;
+    const uploadedItems: MediaItem[] = [];
+    const failedItems: Array<{ file: File; message: string; driveFileId?: string }> = [];
     let currentFileName = files[0]?.name || "";
     let nextIdx = 0;
     let cancelled = false;
 
     const emit = () => {
       if (!options?.onProgress) return;
-      let weightedBytes = 0;
-      for (let i = 0; i < files.length; i++) {
-        weightedBytes += (files[i].size || 1) * fileProgressFraction[i];
+      let savedFiles = 0;
+      let failedFiles = 0;
+      let pendingFiles = 0;
+      let activeFiles = 0;
+      let pausedFiles = 0;
+      let cancelledFiles = 0;
+      let uploadedBytes = 0;
+      const errors: Array<{ fileName: string; message: string }> = [];
+
+      for (const item of fileItems) {
+        if (item.status === "saved") {
+          savedFiles++;
+          uploadedBytes += item.fileSize;
+        } else if (item.status === "failed") {
+          failedFiles++;
+          if (item.error) errors.push({ fileName: item.fileName, message: item.error });
+        } else if (item.status === "cancelled") {
+          cancelledFiles++;
+        } else if (item.status === "paused") {
+          pausedFiles++;
+          uploadedBytes += item.uploadedBytes;
+        } else if (
+          item.status === "preparing" ||
+          item.status === "uploading" ||
+          item.status === "retrying" ||
+          item.status === "processing"
+        ) {
+          activeFiles++;
+          uploadedBytes += item.uploadedBytes;
+        } else {
+          pendingFiles++;
+        }
       }
-      const percent =
-        totalBytes > 0 ? Math.min(100, Math.round((weightedBytes / totalBytes) * 100)) : 0;
+
+      const processedCount = savedFiles + failedFiles + cancelledFiles;
+      const processedPercent = totalFiles > 0 ? Math.round((processedCount / totalFiles) * 100) : 0;
+      const successPercent = totalFiles > 0 ? Math.round((savedFiles / totalFiles) * 1000) / 10 : 0;
+      const percent = totalBytes > 0 ? Math.min(100, Math.round((uploadedBytes / totalBytes) * 100)) : 0;
 
       options.onProgress({
         totalFiles,
-        completedFiles,
+        completedFiles: savedFiles,
+        savedFiles,
         failedFiles,
+        pendingFiles,
+        activeFiles,
+        pausedFiles,
+        cancelledFiles,
         totalBytes,
-        uploadedBytes: Math.round(weightedBytes),
+        uploadedBytes: Math.round(uploadedBytes),
         percent,
+        processedPercent,
+        successPercent,
         currentFileName,
-        fileStatuses: [...fileStatuses],
-        errors: [...errors],
+        isPaused: Boolean(options.isPaused?.()),
+        fileStatuses: fileItems.map((i) => i.status),
+        fileItems: fileItems.map((i) => ({ ...i })),
+        errors,
       });
+    };
+
+    const waitIfPaused = async (item: UploadQueueFileItem) => {
+      while (options?.isPaused?.() && !options?.signal?.aborted && !options?.cancelledIndices?.has(item.index)) {
+        if (item.status !== "paused") {
+          item.status = "paused";
+          emit();
+        }
+        await new Promise((r) => setTimeout(r, 300));
+      }
     };
 
     emit();
@@ -151,56 +381,252 @@ export const mediaService = {
         const idx = nextIdx++;
         if (idx >= totalFiles) return;
 
-        const file = files[idx];
-        currentFileName = file.name;
-        fileStatuses[idx] = "uploading";
-        emit();
+        const item = fileItems[idx]!;
+        if (item.status === "saved") continue;
+        if (options?.cancelledIndices?.has(idx)) {
+          item.status = "cancelled";
+          emit();
+          continue;
+        }
 
-        const perFileMeta: UploadMetadata = {
-          ...metadata,
-          title: totalFiles === 1 ? metadata.title : undefined,
-          homepageOrder:
-            metadata.homepageOrder !== undefined ? Number(metadata.homepageOrder) + idx : idx + 1,
-        };
-        const formData = buildUploadFormData(file, perFileMeta);
+        await waitIfPaused(item);
+        if (options?.signal?.aborted || options?.cancelledIndices?.has(idx)) {
+          item.status = "cancelled";
+          emit();
+          continue;
+        }
+
+        const file = item.file;
+        currentFileName = file.name;
+        const perFileTitle = totalFiles === 1 ? metadata.title : undefined;
+        const perFileOrder =
+          metadata.homepageOrder !== undefined ? Number(metadata.homepageOrder) + idx : idx + 1;
 
         try {
-          const item = await api.uploadWithProgress<MediaItem>("/media/upload", formData, {
-            signal: options?.signal,
-            onProgress: (loaded, total) => {
-              const ratio = total > 0 ? Math.min(1, loaded / total) : 0;
-              // Reserve final 25% of each file's progress for server -> Google Drive upload completion
-              fileProgressFraction[idx] = Math.max(fileProgressFraction[idx], ratio * 0.75);
-              emit();
-            },
-          });
-          fileProgressFraction[idx] = 1;
-          fileStatuses[idx] = "done";
-          completedFiles++;
-          if (item) uploadedItems.push(item);
+          // Step 1 & 2: Skip Drive upload if driveFileId was already confirmed (idempotent metadata retry!)
+          if (!item.driveFileId) {
+            item.status = "preparing";
+            emit();
+
+            let sessionUrl = item.sessionUrl;
+            let offset = 0;
+
+            if (!sessionUrl) {
+              const sessionRes = await api.post<{
+                sessionUrl: string;
+                cleanFileName: string;
+                targetFolderId: string;
+              }>("/media/resumable-session", {
+                fileName: file.name,
+                mimeType: file.type || "image/jpeg",
+                fileSize: file.size,
+                projectTitle: metadata.projectTitle,
+                visibility: metadata.visibility || "website",
+              });
+              sessionUrl = sessionRes.sessionUrl;
+              item.sessionUrl = sessionUrl;
+            } else {
+              // Query last confirmed byte offset before resuming
+              try {
+                const statusRes = await api.post<{
+                  completed: boolean;
+                  expired: boolean;
+                  uploadedBytes: number;
+                  fileId?: string;
+                }>("/media/resumable-status", { sessionUrl, totalSize: file.size });
+                if (statusRes.completed && statusRes.fileId) {
+                  item.driveFileId = statusRes.fileId;
+                } else if (statusRes.expired) {
+                  const fresh = await api.post<{ sessionUrl: string }>("/media/resumable-session", {
+                    fileName: file.name,
+                    mimeType: file.type || "image/jpeg",
+                    fileSize: file.size,
+                    projectTitle: metadata.projectTitle,
+                    visibility: metadata.visibility || "website",
+                  });
+                  sessionUrl = fresh.sessionUrl;
+                  item.sessionUrl = sessionUrl;
+                  offset = 0;
+                } else {
+                  offset = statusRes.uploadedBytes || 0;
+                }
+              } catch {
+                offset = 0;
+              }
+            }
+
+            // Upload file in 8MB chunks directly from browser to Google Drive
+            while (!item.driveFileId && offset < file.size) {
+              await waitIfPaused(item);
+              if (options?.signal?.aborted || options?.cancelledIndices?.has(idx)) {
+                throw new DOMException("Upload cancelled", "AbortError");
+              }
+
+              const start = offset;
+              const end = Math.min(start + RESUMABLE_CHUNK_SIZE - 1, file.size - 1);
+              const chunk = file.slice(start, end + 1);
+
+              let chunkAttempt = 0;
+              let chunkDone = false;
+
+              while (!chunkDone) {
+                try {
+                  item.status = chunkAttempt > 0 ? "retrying" : "uploading";
+                  emit();
+
+                  const res = await uploadChunkToDrive(
+                    sessionUrl!,
+                    chunk,
+                    start,
+                    end,
+                    file.size,
+                    file.type || "application/octet-stream",
+                    {
+                      signal: options?.signal,
+                      onChunkProgress: (loadedInChunk) => {
+                        item.uploadedBytes = Math.min(file.size, start + loadedInChunk);
+                        item.progress = Math.min(95, Math.round((item.uploadedBytes / item.fileSize) * 95));
+                        emit();
+                      },
+                    },
+                  );
+
+                  if (res.status === 200 || res.status === 201) {
+                    if (!res.fileId) {
+                      throw new Error("Google Drive completed upload without returning a file ID.");
+                    }
+                    item.driveFileId = res.fileId;
+                    item.uploadedBytes = file.size;
+                    item.progress = 95;
+                    chunkDone = true;
+                  } else if (res.status === 308) {
+                    offset = end + 1;
+                    item.uploadedBytes = offset;
+                    item.progress = Math.min(95, Math.round((offset / item.fileSize) * 95));
+                    chunkDone = true;
+                  }
+                } catch (chunkErr: any) {
+                  if (chunkErr?.name === "AbortError" || options?.signal?.aborted || options?.cancelledIndices?.has(idx)) {
+                    throw new DOMException("Upload cancelled", "AbortError");
+                  }
+                  if (isPermanentUploadError(chunkErr) || chunkAttempt >= MAX_RETRY_ATTEMPTS) {
+                    throw chunkErr;
+                  }
+
+                  chunkAttempt++;
+                  item.status = "retrying";
+                  emit();
+
+                  const baseDelay = 1000 * Math.pow(2, chunkAttempt - 1);
+                  const jitter = Math.floor(Math.random() * 500);
+                  await new Promise((r) => setTimeout(r, Math.min(baseDelay + jitter, 12000)));
+
+                  // Query Google Drive for last confirmed byte before retrying chunk
+                  try {
+                    const statusCheck = await api.post<{
+                      completed: boolean;
+                      expired: boolean;
+                      uploadedBytes: number;
+                      fileId?: string;
+                    }>("/media/resumable-status", { sessionUrl, totalSize: file.size });
+
+                    if (statusCheck.completed && statusCheck.fileId) {
+                      item.driveFileId = statusCheck.fileId;
+                      chunkDone = true;
+                    } else if (statusCheck.expired) {
+                      const fresh = await api.post<{ sessionUrl: string }>("/media/resumable-session", {
+                        fileName: file.name,
+                        mimeType: file.type || "image/jpeg",
+                        fileSize: file.size,
+                        projectTitle: metadata.projectTitle,
+                        visibility: metadata.visibility || "website",
+                      });
+                      sessionUrl = fresh.sessionUrl;
+                      item.sessionUrl = sessionUrl;
+                      offset = 0;
+                      break; // restart outer chunk loop from offset 0
+                    } else if (statusCheck.uploadedBytes > start) {
+                      offset = statusCheck.uploadedBytes;
+                      item.uploadedBytes = offset;
+                      break; // resume from exact confirmed byte
+                    }
+                  } catch {
+                    // retry same chunk offset
+                  }
+                }
+              }
+            }
+          }
+
+          // Step 3: Save metadata in MongoDB (idempotent by driveFileId)
+          item.status = "processing";
+          item.progress = 97;
+          emit();
+
+          let savedItem: MediaItem | null = null;
+          let metaAttempt = 0;
+          while (!savedItem) {
+            try {
+              savedItem = await api.post<MediaItem>("/media/resumable-complete", {
+                driveFileId: item.driveFileId,
+                fileName: file.name,
+                mimeType: file.type || "image/jpeg",
+                size: file.size,
+                projectId: metadata.projectId,
+                projectTitle: metadata.projectTitle,
+                roomId: metadata.roomId,
+                category: metadata.category,
+                title: perFileTitle,
+                caption: metadata.caption,
+                alt: metadata.alt,
+                tags: metadata.tags,
+                visibility: metadata.visibility || "website",
+                isFeatured: metadata.isFeatured,
+                isHomepageVisible: metadata.isHomepageVisible,
+                homepageOrder: perFileOrder,
+                isCover: metadata.isCover,
+              });
+            } catch (metaErr: any) {
+              if (metaAttempt >= 2 || isPermanentUploadError(metaErr)) {
+                const wrapped: any = new Error(classifyUploadError(metaErr, "metadata"));
+                wrapped.stage = "metadata";
+                throw wrapped;
+              }
+              metaAttempt++;
+              await new Promise((r) => setTimeout(r, 800 * metaAttempt));
+            }
+          }
+
+          item.status = "saved";
+          item.progress = 100;
+          item.uploadedBytes = file.size;
+          item.error = undefined;
+          if (savedItem) uploadedItems.push(savedItem);
           emit();
         } catch (err: any) {
-          if (err?.name === "AbortError" || options?.signal?.aborted) {
-            cancelled = true;
-            fileStatuses[idx] = "pending";
+          if (err?.name === "AbortError" || options?.signal?.aborted || options?.cancelledIndices?.has(idx)) {
+            if (options?.signal?.aborted) cancelled = true;
+            item.status = "cancelled";
+            item.error = undefined;
             emit();
-            return;
+            if (options?.signal?.aborted) return;
+            continue;
           }
-          const message = err?.message || "Upload failed";
-          fileProgressFraction[idx] = 1;
-          fileStatuses[idx] = "error";
-          failedFiles++;
-          errors.push({ fileName: file.name, message });
-          failedItems.push({ file, message });
+          const stage: "session" | "drive" | "metadata" =
+            err?.stage === "metadata" ? "metadata" : item.sessionUrl ? "drive" : "session";
+          const message = err?.stage === "metadata" ? err.message : classifyUploadError(err, stage);
+          item.status = "failed";
+          item.error = message;
+          failedItems.push({ file, message, driveFileId: item.driveFileId });
           emit();
         }
       }
     };
 
-    const concurrency = Math.max(1, Math.min(options?.concurrency ?? 4, totalFiles));
+    const concurrency = Math.max(1, Math.min(options?.concurrency ?? 2, totalFiles));
     await Promise.all(Array.from({ length: concurrency }, () => worker()));
 
-    return { uploadedItems, failedItems, cancelled };
+    return { uploadedItems, failedItems, cancelled, fileItems };
   },
 
   async create(data: Partial<MediaItem>): Promise<MediaItem> {
