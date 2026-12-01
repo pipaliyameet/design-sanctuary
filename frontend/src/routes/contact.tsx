@@ -35,7 +35,7 @@ export const Route = createFileRoute("/contact")({
       {
         property: "og:description",
         content:
-          "Visit our studios in Jetpur (HQ) and Rajkot, or schedule an on-site consultation in Ahmedabad. 10-year warranty & turnkey luxury interiors.",
+          "Visit our studios in Jetpur (HQ) and Rajkot, or schedule an on-site consultation in Ahmedabad. 12+ years of turnkey interior architecture.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -65,8 +65,8 @@ const FAQS = [
     a: "We operate on clear, itemized Bill of Quantities (BOQ) with transparent stage-linked payment milestones. There are zero hidden costs, and all specifications are locked before procurement begins.",
   },
   {
-    q: "What quality assurances and warranty do you offer?",
-    a: "Every turnkey project is backed by our studio's 10-year structural & hardware warranty, a 154-point quality inspection checklist, and dedicated post-handover maintenance support.",
+    q: "What quality standards and post-handover support do you offer?",
+    a: "With over 12 years of turnkey execution experience, every project undergoes our 154-point quality inspection checklist, uses verified architectural-grade materials, and includes dedicated post-handover support.",
   },
 ];
 
@@ -382,12 +382,12 @@ export function ContactPage() {
                 </p>
                 <div className="grid grid-cols-3 gap-2 pt-1 text-center">
                   <div className="p-2 rounded-lg bg-stone-50 dark:bg-background border border-border/60">
-                    <p className="text-sm sm:text-base font-bold text-accent font-display">10-Yr</p>
-                    <p className="text-[9px] font-mono uppercase text-muted-foreground">Warranty</p>
+                    <p className="text-sm sm:text-base font-bold text-accent font-display">12+ Yrs</p>
+                    <p className="text-[9px] font-mono uppercase text-muted-foreground">Experience</p>
                   </div>
                   <div className="p-2 rounded-lg bg-stone-50 dark:bg-background border border-border/60">
-                    <p className="text-sm sm:text-base font-bold text-accent font-display">45-Day</p>
-                    <p className="text-[9px] font-mono uppercase text-muted-foreground">Handover</p>
+                    <p className="text-sm sm:text-base font-bold text-accent font-display">Turnkey</p>
+                    <p className="text-[9px] font-mono uppercase text-muted-foreground">Execution</p>
                   </div>
                   <div className="p-2 rounded-lg bg-stone-50 dark:bg-background border border-border/60">
                     <p className="text-sm sm:text-base font-bold text-accent font-display">154+</p>

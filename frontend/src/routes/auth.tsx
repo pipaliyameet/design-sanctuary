@@ -1,13 +1,12 @@
 import { createFileRoute, useNavigate, useSearch, Link } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { loginUser, loginWithGoogle, signupUser } from "@/lib/session.functions";
+import { loginUser, loginWithGoogle } from "@/lib/session.functions";
 import { PublicShell } from "@/components/site/PublicShell";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { GOOGLE_DRIVE_PHOTOS } from "@/lib/google-drive-photos";
 import { DriveImage } from "@/components/site/DriveImage";
 import {
@@ -20,7 +19,6 @@ import {
   ShieldCheck,
   Building2,
   Loader2,
-  User,
 } from "lucide-react";
 
 function GoogleIcon({ className = "size-4" }: { className?: string }) {
@@ -73,8 +71,6 @@ function AuthPage() {
   const queryClient = useQueryClient();
 
   // Clean form state — zero hardcoded credentials
-  const [isSignUp, setIsSignUp] = useState(false);
-  const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -323,48 +319,24 @@ function AuthPage() {
     setBusy(true);
 
     try {
-      if (isSignUp) {
-        if (!fullName.trim()) {
-          throw new Error("Please enter your full name.");
-        }
-        if (password.length < 6) {
-          throw new Error("Password must be at least 6 characters.");
-        }
-        const res = await signupUser({
-          data: {
-            fullName: fullName.trim(),
-            email: email.trim().toLowerCase(),
-            password,
-            role: "client",
-          },
-        });
-        if (!res.success) {
-          throw new Error("Could not create account. Please try again.");
-        }
-        await queryClient.invalidateQueries({ queryKey: ["session"] });
-        goToDestination(res.user);
-      } else {
-        const res = await loginUser({
-          data: {
-            email: email.trim().toLowerCase(),
-            password,
-          },
-        });
+      const res = await loginUser({
+        data: {
+          email: email.trim().toLowerCase(),
+          password,
+        },
+      });
 
-        if (!res.success) {
-          throw new Error("Incorrect email address or password. Please try again.");
-        }
-
-        await queryClient.invalidateQueries({ queryKey: ["session"] });
-        goToDestination(res.user);
+      if (!res.success) {
+        throw new Error("Incorrect email address or password. Please try again.");
       }
+
+      await queryClient.invalidateQueries({ queryKey: ["session"] });
+      goToDestination(res.user);
     } catch (err: any) {
       const message =
         err?.message ||
         err?.response?.data?.message ||
-        (isSignUp
-          ? "Could not create account. Please check your details."
-          : "Incorrect email address or password. Please verify your credentials.");
+        "Incorrect email address or password. Please verify your credentials.";
       setErrorMessage(message);
     } finally {
       setBusy(false);
@@ -385,53 +357,17 @@ function AuthPage() {
                   <BrandLogo variant="horizontal" size="sm" />
                 </Link>
                 <span className="text-xs font-mono uppercase tracking-[0.1em] text-muted-foreground font-medium">
-                  {isSignUp ? "New Client Access" : "Client & Studio Access"}
+                  Client & Studio Access
                 </span>
-              </div>
-
-              {/* Mode Toggle Switch (Sign In / Register) */}
-              <div className="mt-6 flex items-center p-1 rounded-lg bg-muted/60 border border-border/60 text-xs font-medium">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsSignUp(false);
-                    setErrorMessage(null);
-                  }}
-                  className={cn(
-                    "flex-1 py-2 rounded-md transition-all cursor-pointer font-semibold",
-                    !isSignUp
-                      ? "bg-card text-foreground shadow-xs border border-border/80"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  Client Sign In
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsSignUp(true);
-                    setErrorMessage(null);
-                  }}
-                  className={cn(
-                    "flex-1 py-2 rounded-md transition-all cursor-pointer font-semibold",
-                    isSignUp
-                      ? "bg-card text-foreground shadow-xs border border-border/80"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  Create Client Account
-                </button>
               </div>
 
               {/* Form Title */}
               <div className="mt-6">
                 <h1 className="text-xl sm:text-2xl font-display font-normal text-foreground tracking-tight">
-                  {isSignUp ? "Create Your Client Profile" : "Sign In to Your Account"}
+                  Sign In to Your Account
                 </h1>
                 <p className="mt-1.5 text-xs sm:text-sm text-foreground/80 font-normal leading-relaxed">
-                  {isSignUp
-                    ? "Register as a studio client to save your favorite architectural inspirations, curate room boards, and coordinate consultations."
-                    : "Sign in with Google or Email to access your saved favorite inspirations and client profile."}
+                  Sign in with Google to access your saved inspirations and client profile, or use studio admin credentials below.
                 </p>
               </div>
 
@@ -448,13 +384,13 @@ function AuthPage() {
                   ) : (
                     <GoogleIcon className="size-4.5 shrink-0" />
                   )}
-                  <span>{googleLoading ? "Connecting with Google..." : isSignUp ? "Sign Up with Google" : "Continue with Google"}</span>
+                  <span>{googleLoading ? "Connecting with Google..." : "Continue with Google"}</span>
                 </button>
 
                 <div className="relative flex items-center justify-center pt-2">
                   <div className="border-t border-border/80 w-full" />
                   <span className="bg-card px-3 text-[10px] font-mono uppercase tracking-widest text-muted-foreground shrink-0">
-                    {isSignUp ? "Or register with email" : "Or sign in with email"}
+                    Or sign in with email
                   </span>
                   <div className="border-t border-border/80 w-full" />
                 </div>
@@ -462,26 +398,6 @@ function AuthPage() {
 
               {/* Form Render */}
               <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
-                {isSignUp && (
-                  <div>
-                    <Label className="eyebrow flex items-center gap-1.5 text-xs text-foreground font-semibold mb-1">
-                      <User className="size-3.5 text-accent" />
-                      Full Name
-                    </Label>
-                    <Input
-                      className="h-10 text-sm bg-background border-border/80 text-foreground placeholder:text-foreground/50 focus-visible:ring-accent transition-all"
-                      type="text"
-                      required
-                      placeholder="e.g. Ananya Sharma"
-                      value={fullName}
-                      onChange={(e) => {
-                        setFullName(e.target.value);
-                        if (errorMessage) setErrorMessage(null);
-                      }}
-                    />
-                  </div>
-                )}
-
                 <div>
                   <Label className="eyebrow flex items-center gap-1.5 text-xs text-foreground font-semibold mb-1">
                     <Mail className="size-3.5 text-accent" />
@@ -504,15 +420,15 @@ function AuthPage() {
                 <div>
                   <Label className="eyebrow flex items-center gap-1.5 text-xs text-foreground font-semibold mb-1">
                     <Lock className="size-3.5 text-accent" />
-                    Password {isSignUp && <span className="font-normal text-muted-foreground">(min 6 chars)</span>}
+                    Password
                   </Label>
                   <div className="relative">
                     <Input
                       className="h-10 pr-10 text-sm bg-background border-border/80 text-foreground placeholder:text-foreground/50 focus-visible:ring-accent transition-all"
                       type={showPassword ? "text" : "password"}
                       required
-                      autoComplete={isSignUp ? "new-password" : "current-password"}
-                      placeholder={isSignUp ? "Create a secure password" : "Enter your password"}
+                      autoComplete="current-password"
+                      placeholder="Enter your password"
                       value={password}
                       onChange={(e) => {
                         setPassword(e.target.value);
@@ -553,10 +469,10 @@ function AuthPage() {
                   className="w-full h-11 text-xs tracking-[0.08em] uppercase cursor-pointer bg-primary text-primary-foreground hover:bg-accent hover:text-accent-foreground transition-all duration-300 font-semibold shadow-md flex items-center justify-center gap-2 mt-4"
                 >
                   {busy ? (
-                    isSignUp ? "Creating Client Account…" : "Authenticating…"
+                    "Authenticating…"
                   ) : (
                     <>
-                      <span>{isSignUp ? "Register Client Account" : "Sign In & Access Profile"}</span>
+                      <span>Sign In & Access Profile</span>
                       <ArrowRight className="size-3.5" />
                     </>
                   )}

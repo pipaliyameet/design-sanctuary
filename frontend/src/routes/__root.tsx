@@ -14,6 +14,7 @@ import "../styles.css";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Toaster } from "@/components/ui/sonner";
 import { useCmsLiveSync } from "@/lib/cms-live-sync";
+import { installInspectionDeterrents } from "@/lib/inspection-deterrents";
 
 import type { ErrorComponentProps } from "@tanstack/react-router";
 
@@ -166,41 +167,7 @@ function RootComponent() {
   useCmsLiveSync(queryClient);
 
   useEffect(() => {
-    const isMediaElement = (target: EventTarget | null) => {
-      if (!(target instanceof HTMLElement)) return false;
-      const tag = target.tagName;
-      if (tag === "IMG" || tag === "VIDEO" || tag === "CANVAS" || tag === "PICTURE") {
-        return true;
-      }
-      return Boolean(target.closest("[data-protected-media]"));
-    };
-
-    const handleContextMenu = (e: MouseEvent) => {
-      if (isMediaElement(e.target)) {
-        e.preventDefault();
-      }
-    };
-
-    const handleDragStart = (e: DragEvent) => {
-      if (isMediaElement(e.target)) {
-        e.preventDefault();
-      }
-    };
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
-        e.preventDefault();
-      }
-    };
-
-    document.addEventListener("contextmenu", handleContextMenu);
-    document.addEventListener("dragstart", handleDragStart);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("contextmenu", handleContextMenu);
-      document.removeEventListener("dragstart", handleDragStart);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
+    return installInspectionDeterrents();
   }, []);
 
   return (

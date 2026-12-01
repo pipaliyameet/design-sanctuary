@@ -200,45 +200,21 @@ function ClientProfilePage() {
             </div>
 
             {/* Quick Metrics Bar */}
-            <div className="mt-6 sm:mt-8 pt-5 sm:pt-6 border-t border-stone-200/80 dark:border-stone-800 grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4 text-xs">
-              <div className="p-3 sm:p-3.5 rounded-lg bg-stone-50 dark:bg-stone-800/50 border border-stone-200/50 dark:border-stone-700/50 flex flex-col justify-between">
-                <span className="text-muted-foreground block text-[11px] mb-1">Saved Inspirations</span>
-                <span className="font-display text-2xl font-semibold text-foreground">{count}</span>
+            <div className="mt-5 sm:mt-6 pt-4 sm:pt-5 border-t border-stone-200/80 dark:border-stone-800 flex flex-wrap items-center gap-3 text-xs">
+              <div className="inline-flex items-center gap-3 px-3.5 py-2 rounded-lg bg-stone-50 dark:bg-stone-800/50 border border-stone-200/50 dark:border-stone-700/50">
+                <span className="text-muted-foreground text-[11px]">Saved Inspirations</span>
+                <span className="font-display text-base font-semibold text-foreground leading-none">{count}</span>
               </div>
-              <div className="p-3 sm:p-3.5 rounded-lg bg-stone-50 dark:bg-stone-800/50 border border-stone-200/50 dark:border-stone-700/50 flex flex-col justify-between">
-                <span className="text-muted-foreground block text-[11px] mb-1">Account Standing</span>
-                <span className="font-sans text-xs sm:text-sm font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-1">
-                  <ShieldCheck className="size-3.5 sm:size-4 shrink-0" />
-                  <span className="truncate">Active Client</span>
-                </span>
-              </div>
-              <div className="col-span-2 sm:col-span-1 p-3 sm:p-3.5 rounded-lg bg-stone-50 dark:bg-stone-800/50 border border-stone-200/50 dark:border-stone-700/50 flex flex-row sm:flex-col justify-between items-center sm:items-start gap-2">
-                <div>
-                  <span className="text-muted-foreground block text-[11px]">Architectural Consultation</span>
-                  <span className="text-xs text-foreground font-medium sm:hidden">Free Discovery Session</span>
-                </div>
-                <Link
-                  to="/contact"
-                  hash="consultation"
-                  className="font-sans text-xs font-semibold text-accent hover:underline flex items-center gap-1 sm:mt-1 whitespace-nowrap shrink-0"
-                >
-                  <span>Book Free Session</span>
-                  <ArrowRight className="size-3 shrink-0" />
-                </Link>
-              </div>
-              <div className="col-span-2 sm:col-span-1 p-3 sm:p-3.5 rounded-lg bg-stone-50 dark:bg-stone-800/50 border border-stone-200/50 dark:border-stone-700/50 flex flex-row sm:flex-col justify-between items-center sm:items-start gap-2">
-                <div>
-                  <span className="text-muted-foreground block text-[11px]">Studio Assistance</span>
-                  <span className="text-xs text-foreground font-medium sm:hidden">Direct Line</span>
-                </div>
-                <a
-                  href="tel:+919537586804"
-                  className="font-sans text-xs font-medium text-muted-foreground hover:text-foreground flex items-center gap-1.5 sm:mt-1 font-mono whitespace-nowrap shrink-0"
-                >
+              <a
+                href="tel:+919537586804"
+                className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-lg bg-stone-50 dark:bg-stone-800/50 border border-stone-200/50 dark:border-stone-700/50 text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <span className="text-[11px]">Studio Assistance</span>
+                <span className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-foreground">
                   <Phone className="size-3 text-accent shrink-0" />
                   <span>+91 95375 86804</span>
-                </a>
-              </div>
+                </span>
+              </a>
             </div>
           </div>
 

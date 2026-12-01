@@ -199,6 +199,14 @@
     border-color: var(--color-border);
   }
 
+  img,
+  video,
+  [data-protected-media] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
   html {
     width: 100%;
     max-width: 100%;

@@ -87,7 +87,7 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "India's premier turnkey interior architecture studio. 10-year craftsmanship guarantee, 45-day move-in assurance, and 154+ quality checks across bespoke residences, penthouses, and executive spaces.",
+          "Turnkey interior architecture studio with 12+ years of experience. Bespoke residences, penthouses, and executive spaces with 154+ quality checks and transparent execution.",
       },
       { property: "og:title", content: "Right Angle Design Studio — Turnkey Architecture & Interiors" },
       {
@@ -104,9 +104,9 @@ export const Route = createFileRoute("/")({
 export function HomePage() {
   const { data: rawData } = useQuery(homeQuery);
   const data = rawData || {
-    heroTitle: "Introducing India's first",
+    heroTitle: "Over 12 years of",
     heroSubtitle:
-      "Spaces shaped by light, authentic stone and quiet millwork. Bespoke residential, commercial and turnkey interiors with 10-year warranty and 45-day move-in guarantee.",
+      "Spaces shaped by light, authentic stone and quiet millwork. Bespoke residential, commercial and turnkey interiors crafted with 12+ years of studio expertise.",
     heroImage: "https://lh3.googleusercontent.com/d/13MLCbdqy_mWAY2Rg1EYFWOh9iO38Wvwu",
     ctaText: "BOOK FREE CONSULTATION",
     ctaLink: "/contact",
@@ -997,7 +997,7 @@ export function HomePage() {
                     </p>
                   </div>
                   <div className="mt-4 pt-3 border-t border-border/50 text-[11px] font-mono uppercase tracking-wider text-accent font-medium">
-                    Guaranteed Protection
+                    Studio Standard
                   </div>
                 </div>
               );
@@ -1026,7 +1026,7 @@ export function HomePage() {
 
           {/* 4 Steps Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {processStepsList.map((step, idx) => (
+            {processStepsList.slice(0, 4).map((step, idx) => (
               <div
                 key={idx}
                 className="bg-white dark:bg-card border border-border/80 rounded-2xl p-5 sm:p-6 flex flex-col justify-between hover:shadow-lg transition-all duration-300 relative group"

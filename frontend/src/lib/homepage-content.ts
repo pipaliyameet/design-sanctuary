@@ -65,10 +65,10 @@ export const DEFAULT_HERO_SLIDES: HeroSlide[] = [
   {
     id: "slide-1",
     eyebrow: "Turnkey Architecture & Interior Craft",
-    titleLine1: "Introducing India's first",
-    titleHighlight: "lifetime craftsmanship warranty",
+    titleLine1: "Over 12 years of",
+    titleHighlight: "bespoke interior architecture",
     subtitle:
-      "Spaces shaped by light, authentic stone and quiet millwork. Bespoke residential, penthouse and commercial interiors with a 10-year warranty and 45-day move-in guarantee.",
+      "Spaces shaped by light, authentic stone and quiet millwork. Bespoke residential, penthouse and commercial interiors delivered with single-source turnkey accountability.",
     image: "https://lh3.googleusercontent.com/d/13MLCbdqy_mWAY2Rg1EYFWOh9iO38Wvwu",
     ctaText: "Book Free Consultation",
     ctaLink: "/contact",
@@ -105,7 +105,7 @@ export const DEFAULT_HERO_SLIDES: HeroSlide[] = [
     id: "slide-4",
     eyebrow: "Precision Modular Homes",
     titleLine1: "Engineered German precision with",
-    titleHighlight: "45-day move-in assurance",
+    titleHighlight: "disciplined turnkey delivery",
     subtitle:
       "Laser-banded cabinetry, Blum motion systems, and 154+ rigorous factory quality checks before white-glove handover.",
     image: "https://lh3.googleusercontent.com/d/1YXSBTgbi5JUhDBtEQzQALMB_e3PAGd8r",
@@ -219,12 +219,12 @@ export const DEFAULT_DELIVERED_HOMES: DeliveredHomeItem[] = [
 
 export const DEFAULT_GUARANTEES: GuaranteeItem[] = [
   {
-    title: "10-Year Warranty",
-    description: "Comprehensive craftsmanship assurance on all factory-pressed modular cabinetry, hardware and millwork.",
+    title: "12+ Years Experience",
+    description: "Over a decade of Principal-led interior architecture and turnkey execution across residences, penthouses, and commercial spaces.",
   },
   {
-    title: "45-Day Handover Guarantee",
-    description: "Fixed delivery timeline commitment with penalty clauses to ensure you move in without delays.",
+    title: "Disciplined Project Delivery",
+    description: "Structured scheduling and parallel off-site fabrication to ensure timely, stress-free handover without site delays.",
   },
   {
     title: "154+ Quality Checks",
@@ -245,7 +245,7 @@ export const DEFAULT_PROCESS_STEPS: ProcessStepHomeItem[] = [
   {
     step: "02",
     title: "3D Walkthrough & Final BOQ",
-    desc: "Explore photorealistic 3D renders, tactile stone and timber samples, and a guaranteed price proposal.",
+    desc: "Explore photorealistic 3D renders, tactile stone and timber samples, and a transparent fixed-scope BOQ proposal.",
   },
   {
     step: "03",
@@ -255,7 +255,7 @@ export const DEFAULT_PROCESS_STEPS: ProcessStepHomeItem[] = [
   {
     step: "04",
     title: "White-Glove Handover",
-    desc: "154-point quality inspection, deep cleaning, and formal delivery of your 10-year warranty certificate.",
+    desc: "154-point quality inspection, deep cleaning, and formal handover with complete as-built documentation.",
   },
 ];
 

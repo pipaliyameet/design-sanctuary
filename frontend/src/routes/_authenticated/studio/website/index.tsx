@@ -787,10 +787,10 @@ function CustomerHomepageControllerPage() {
                     </span>
                   </div>
                   <h2 className="text-xl font-display font-light text-foreground mt-0.5">
-                    Studio Advantage & Guarantees ({guarantees.length} Commitments)
+                    Studio Advantage & Commitments ({guarantees.length} Pillars)
                   </h2>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    10-year warranty, 45-day move-in assurance, 154+ QA checks, and zero hidden costs.
+                    12+ years experience, disciplined turnkey delivery, 154+ QA checks, and zero hidden costs.
                   </p>
                 </div>
               </div>
@@ -1513,9 +1513,9 @@ function CustomerHomepageControllerPage() {
         <Dialog open={editingGuaranteeIdx !== null} onOpenChange={(open) => !open && setEditingGuaranteeIdx(null)}>
           <DialogContent className="max-w-md bg-card border-border">
             <DialogHeader>
-              <DialogTitle className="font-display text-lg">Edit Studio Guarantee</DialogTitle>
+              <DialogTitle className="font-display text-lg">Edit Studio Pillar</DialogTitle>
               <DialogDescription className="text-xs">
-                Update commitment title and warranty assurance description.
+                Update studio advantage title and description.
               </DialogDescription>
             </DialogHeader>
 

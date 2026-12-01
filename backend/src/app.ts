@@ -7,6 +7,7 @@ import path from "path";
 import { env } from "./config/env.js";
 import { authenticate } from "./middleware/auth.middleware.js";
 import { errorHandler } from "./middleware/error.middleware.js";
+import { createRateLimiter } from "./middleware/rateLimit.middleware.js";
 
 // Routes
 import authRoutes from "./routes/auth.routes.js";
@@ -27,6 +28,7 @@ import cmsRoutes from "./routes/cms.routes.js";
 import favoriteRoutes from "./routes/favorite.routes.js";
 
 const app = express();
+app.disable("x-powered-by");
 
 // 1. Basic security & logging
 app.use(
@@ -34,32 +36,39 @@ app.use(
     contentSecurityPolicy: false,
     crossOriginResourcePolicy: { policy: "cross-origin" },
     crossOriginEmbedderPolicy: false,
+    hsts: { maxAge: 63072000, includeSubDomains: true, preload: true },
+    referrerPolicy: { policy: "no-referrer" },
   }),
 );
 
 const allowedOrigins = [
   env.FRONTEND_URL,
+  "https://right-angle-design-studio.vercel.app",
   "http://localhost:8080",
   "http://127.0.0.1:8080",
   "http://localhost:5173",
   "http://127.0.0.1:5173",
   "http://localhost:3000",
   "http://127.0.0.1:3000",
-];
+].filter(Boolean);
+
+const isAllowedOrigin = (origin: string): boolean => {
+  if (allowedOrigins.includes(origin)) return true;
+  if (env.NODE_ENV !== "production") return true;
+  // Allow this project's Vercel preview/production deployments
+  if (/^https:\/\/right-angle-design-studio(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(origin)) {
+    return true;
+  }
+  return false;
+};
 
 app.use(
   (cors as any)({
     origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
-      if (
-        !origin ||
-        allowedOrigins.includes(origin) ||
-        env.NODE_ENV !== "production" ||
-        origin.endsWith(".vercel.app") ||
-        origin.endsWith(".lovable.app")
-      ) {
+      if (!origin || isAllowedOrigin(origin)) {
         callback(null, true);
       } else {
-        callback(null, true);
+        callback(new Error("Origin not allowed by CORS"));
       }
     },
     credentials: true,
@@ -77,8 +86,21 @@ app.use("/uploads", express.static(path.resolve(process.cwd(), "uploads")));
 // 2. Authentication extraction
 app.use(authenticate);
 
-// 3. API Router
+// 3. Rate limiting & API Router
+const apiLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 300 });
+const authLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: "Too many authentication attempts. Please wait a few minutes and try again.",
+});
+const enquiryLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  message: "Too many inquiry submissions. Please wait a few minutes before submitting again.",
+});
+
 const apiRouter = express.Router();
+apiRouter.use(apiLimiter);
 
 apiRouter.get("/health", (_req: Request, res: Response) => {
   res.status(200).json({
@@ -89,7 +111,8 @@ apiRouter.get("/health", (_req: Request, res: Response) => {
   });
 });
 
-apiRouter.use("/auth", authRoutes);
+apiRouter.use("/auth", authLimiter, authRoutes);
+apiRouter.use("/public/enquiries", enquiryLimiter);
 apiRouter.use("/public", publicRoutes);
 apiRouter.use("/projects", projectRoutes);
 apiRouter.use("/clients", clientRoutes);

@@ -1,8 +1,9 @@
 import { Request, Response, NextFunction } from "express";
 import { sendError } from "../utils/response.js";
 import { ZodError } from "zod";
+import { env } from "../config/env.js";
 
-export function errorHandler(err: any, req: Request, res: Response, next: NextFunction) {
+export function errorHandler(err: any, req: Request, res: Response, _next: NextFunction) {
   console.error(`[Error] [${req.method} ${req.url}]:`, err);
 
   if (err instanceof ZodError) {
@@ -14,7 +15,10 @@ export function errorHandler(err: any, req: Request, res: Response, next: NextFu
   }
 
   const statusCode = typeof err.statusCode === "number" ? err.statusCode : 500;
-  const message = err.message || "An unexpected server error occurred.";
+  const isProd5xx = env.NODE_ENV === "production" && statusCode >= 500;
+  const message = isProd5xx
+    ? "An unexpected server error occurred."
+    : err.message || "An unexpected server error occurred.";
   const code = err.code || "INTERNAL_SERVER_ERROR";
 
   return sendError(res, message, statusCode, code);
