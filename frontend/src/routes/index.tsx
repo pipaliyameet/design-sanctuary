@@ -1129,53 +1129,6 @@ export function HomePage() {
         </div>
       </section>
 
-
-      {/* =========================================================================
-          SECTION 09 — FINAL CONSULTATION BANNER
-          ========================================================================= */}
-      <section id="consultation" className="py-10 sm:py-14 bg-card/60 border-t border-border">
-        <div className="mx-auto max-w-[1720px] px-5 sm:px-8 lg:px-12 xl:px-16">
-          <div className="grid gap-10 lg:grid-cols-12 items-center">
-            <div className="lg:col-span-8 space-y-4">
-              <p className="text-[11px] font-mono tracking-[0.2em] uppercase text-accent font-medium">
-                INITIATE AN ARCHITECTURAL COMMISSION
-              </p>
-              <h3 className="font-display text-2xl sm:text-4xl text-foreground font-light leading-tight">
-                {(data as any).consultationHeading || "Ready to begin your architectural sanctuary?"}
-              </h3>
-              <p className="text-sm text-muted-foreground font-light max-w-xl">
-                Founded and directed by Principal Architect <strong className="text-foreground font-medium">Ravi Pipaliya</strong>, Right Angle Design Studio provides single-source turnkey accountability across India.
-              </p>
-              <div className="pt-2 flex flex-wrap gap-6 text-xs uppercase tracking-wider text-foreground font-medium">
-                <a
-                  href={`tel:${((data as any).consultationPhone || STUDIO_DETAILS.phone).replace(/\s+/g, "")}`}
-                  className="flex items-center gap-2 hover:text-accent transition-colors"
-                >
-                  <Phone className="size-3.5 text-accent" />
-                  <span>{(data as any).consultationPhone || STUDIO_DETAILS.phone}</span>
-                </a>
-                <a
-                  href={`mailto:${(data as any).consultationEmail || STUDIO_DETAILS.email}`}
-                  className="flex items-center gap-2 hover:text-accent transition-colors"
-                >
-                  <Mail className="size-3.5 text-accent" />
-                  <span>{(data as any).consultationEmail || STUDIO_DETAILS.email}</span>
-                </a>
-              </div>
-            </div>
-            <div className="lg:col-span-4 flex justify-start lg:justify-end">
-              <Link
-                to="/contact"
-                className="inline-flex items-center gap-2.5 bg-foreground px-8 py-4 text-xs uppercase tracking-[0.2em] text-background hover:bg-accent hover:text-accent-foreground transition-all font-medium rounded-full shadow-md"
-              >
-                <span>Book Free Consultation</span>
-                <ArrowRight className="size-3.5" />
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* Lightbox Modal for Fullscreen Photo Exploration */}
       {activeLightboxPhoto && (
         <Suspense fallback={null}>
