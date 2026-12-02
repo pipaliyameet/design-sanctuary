@@ -31,7 +31,9 @@ export const Route = createFileRoute("/contact")({
       description:
         "Visit our studios in Jetpur (HQ) and Rajkot, or schedule an on-site consultation in Ahmedabad. 12+ years of turnkey interior architecture.",
       path: "/contact",
-      image: "https://lh3.googleusercontent.com/d/1na76oRTRYbsSISYVlFH29xd39AnKVgyL",
+      image: "/brand-assets/logo-stacked-dark-1200x1200.png",
+      imageWidth: 1200,
+      imageHeight: 1200,
     }),
 });
 
@@ -239,12 +241,12 @@ export function ContactPage() {
       <section id="consultation" className="py-10 sm:py-14 bg-stone-50/50 dark:bg-card/20">
         <div className="mx-auto max-w-[1520px] px-4 sm:px-6 lg:px-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-            
+
             {/* ===================================================================
                 LEFT COLUMN: FAST CONTACT CHANNELS & STUDIO CREDENTIALS
                 =================================================================== */}
             <div className="lg:col-span-5 space-y-4">
-              
+
               {/* 1. WhatsApp Priority Card */}
               <div className="rounded-xl border-2 border-emerald-500/30 bg-gradient-to-br from-emerald-500/10 via-white to-white dark:via-card dark:to-card p-5 sm:p-6 shadow-sm hover:border-emerald-500/50 transition-all">
                 <div className="flex items-center justify-between gap-2 pb-3 border-b border-border/70">

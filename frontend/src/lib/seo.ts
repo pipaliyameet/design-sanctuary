@@ -50,6 +50,8 @@ export interface SeoHeadInput {
   description: string;
   path: string;
   image?: string | null;
+  imageWidth?: number;
+  imageHeight?: number;
   type?: "website" | "article";
 }
 
@@ -63,6 +65,8 @@ export function buildSeoHead({
   description,
   path,
   image,
+  imageWidth = 1200,
+  imageHeight = 630,
   type = "website",
 }: SeoHeadInput) {
   const cleanPath = path.startsWith("/") ? path : `/${path}`;
@@ -77,8 +81,8 @@ export function buildSeoHead({
       { property: "og:title", content: resolvedOgTitle },
       { property: "og:description", content: description },
       { property: "og:image", content: resolvedImage },
-      { property: "og:image:width", content: "1200" },
-      { property: "og:image:height", content: "630" },
+      { property: "og:image:width", content: String(imageWidth) },
+      { property: "og:image:height", content: String(imageHeight) },
       { property: "og:url", content: canonicalUrl },
       { property: "og:type", content: type },
       { property: "og:site_name", content: SITE_NAME },
