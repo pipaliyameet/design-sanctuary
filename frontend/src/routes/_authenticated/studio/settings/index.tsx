@@ -19,6 +19,7 @@ import {
 import { getStudioAuditLog } from "@/lib/studio-admin.functions";
 import { updateUserProfile } from "@/lib/session.functions";
 import { useSession } from "@/hooks/useSession";
+import { useSiteContact } from "@/hooks/useSiteContact";
 import { broadcastCmsUpdate } from "@/lib/cms-live-sync";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
 import {
@@ -69,21 +70,25 @@ function StudioSettingsPage() {
   const [activeTab, setActiveTab] = useState("account");
   const [auditSearch, setAuditSearch] = useState("");
 
+  const { phone: sitePhone } = useSiteContact();
+
   // Owner Account State
   const [fullName, setFullName] = useState(session?.fullName || "");
   const [userTitle, setUserTitle] = useState(session?.title || "Studio Owner & Principal");
-  const [userPhone, setUserPhone] = useState(session?.phone || "+91 98200 41100");
+  const [userPhone, setUserPhone] = useState(session?.phone || sitePhone);
 
-  // Keep state updated when session loads
+  // Keep state updated when session or sitePhone loads
   useEffect(() => {
     if (session) {
       setFullName((prev) => prev || session.fullName || "");
       setUserTitle((prev) => prev || session.title || "Studio Owner & Principal");
       if (session.phone) {
         setUserPhone(session.phone);
+      } else if (sitePhone) {
+        setUserPhone(sitePhone);
       }
     }
-  }, [session]);
+  }, [session, sitePhone]);
 
   const profileMutation = useMutation({
     mutationFn: async (payload: { fullName: string; title: string; phone?: string }) => {
@@ -121,15 +126,29 @@ function StudioSettingsPage() {
     gstin: "24AAACA1234F1Z5",
     pan: "AAACA1234F",
     email: "rightangle011@gmail.com",
-    phone: "+91 98200 41100",
+    phone: sitePhone,
     address: "Right-Angle-Design-Studio HQ, Racecourse Ring Road, Rajkot 360001, Gujarat",
     currency: "INR (₹)",
     taxRate: "18%",
   });
 
+  useEffect(() => {
+    if (sitePhone) {
+      setStudioProfile((prev) => ({ ...prev, phone: sitePhone }));
+    }
+  }, [sitePhone]);
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    toast.success("Studio settings successfully saved and synced.");
+    if (studioProfile.phone.trim()) {
+      profileMutation.mutate({
+        fullName: fullName.trim() || session?.fullName || "Studio Owner",
+        title: userTitle.trim(),
+        phone: studioProfile.phone.trim(),
+      });
+    } else {
+      toast.success("Studio settings successfully saved and synced.");
+    }
   };
 
   const filteredAudit = (auditLog ?? []).filter((entry) => {

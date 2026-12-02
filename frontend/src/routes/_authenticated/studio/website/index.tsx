@@ -219,6 +219,7 @@ function CustomerHomepageControllerPage() {
       queryClient.invalidateQueries({ queryKey: ["cms", "homepage-config"] });
       queryClient.invalidateQueries({ queryKey: ["home-content"] });
       queryClient.invalidateQueries({ queryKey: ["site-settings"] });
+      queryClient.invalidateQueries({ queryKey: ["public-settings"] });
       broadcastCmsUpdate({ type: "homepage" });
       refetch();
     },

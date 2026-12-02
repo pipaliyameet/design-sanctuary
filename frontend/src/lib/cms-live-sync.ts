@@ -52,6 +52,7 @@ export function useCmsLiveSync(passedQueryClient?: QueryClient | null, onUpdate?
     const handleSync = () => {
       client.invalidateQueries({ queryKey: ["home-content"] });
       client.invalidateQueries({ queryKey: ["public"] });
+      client.invalidateQueries({ queryKey: ["public-settings"] });
       client.invalidateQueries({ queryKey: ["public-services"] });
       client.invalidateQueries({ queryKey: ["cms"] });
       client.invalidateQueries({ queryKey: ["media"] });
@@ -59,6 +60,7 @@ export function useCmsLiveSync(passedQueryClient?: QueryClient | null, onUpdate?
       client.refetchQueries({ queryKey: ["home-content"] });
       client.refetchQueries({ queryKey: ["public-services"] });
       client.refetchQueries({ queryKey: ["public"] });
+      client.refetchQueries({ queryKey: ["public-settings"] });
       onUpdate?.();
     };
 

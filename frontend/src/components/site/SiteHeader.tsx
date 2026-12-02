@@ -50,7 +50,6 @@ const STUDIO_LOCATIONS = [
     name: "Jetpur (HQ)",
     pincode: "360370",
     address: "1st Floor, Shree Nathji Complex, Junagadh Road, Jetpur",
-    phone: "+91 95375 86804",
     tag: "Main Studio",
     mapsUrl:
       "https://www.google.com/maps/place/Right+Angle+Design+Studio/@21.7478479,70.6124044,17z/data=!4m14!1m7!3m6!1s0x3957f3217145c5a9:0x5511871d3726d602!2sRight+Angle+Design+Studio!8m2!3d21.7478479!4d70.6149793!16s%2Fg%2F11svbd8k13!3m5!1s0x3957f3217145c5a9:0x5511871d3726d602!8m2!3d21.7478479!4d70.6149793!16s%2Fg%2F11svbd8k13?entry=ttu&g_ep=EgoyMDI2MTExMC4wIKXMDSoASAFQAw%3D%3D",
@@ -59,7 +58,6 @@ const STUDIO_LOCATIONS = [
     name: "Rajkot",
     pincode: "360004",
     address: "919, RK Empire, Near Mavdi Bridge, 150 Ft. Ring Road, Rajkot",
-    phone: "+91 95375 86804",
     tag: "Design Studio",
     mapsUrl:
       "https://www.google.com/maps/place/RK+Empire/@22.2627491,70.7839947,17z/data=!3m1!4b1!4m6!3m5!1s0x3959ca5dbe7afda3:0x6d8e1af5be0f4126!8m2!3d22.2627491!4d70.7865696!16s%2Fg%2F11gd7l319v?entry=ttu&g_ep=EgoyMDI2MTExMC4wIKXMDSoASAFQAw%3D%3D",
@@ -68,7 +66,6 @@ const STUDIO_LOCATIONS = [
     name: "Ahmedabad",
     pincode: "380054",
     address: "On-Site Booking & Consultation (By Appointment · No Office)",
-    phone: "+91 95375 86804",
     tag: "Site Bookings Only",
   },
 ];
@@ -276,7 +273,7 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
                           </div>
                           <p className="text-[10px] text-stone-500 font-medium leading-tight">{loc.address}</p>
                           <div className="flex items-center justify-between pt-0.5">
-                            <p className="text-[10px] text-accent font-mono font-bold">📞 {loc.phone}</p>
+                            <p className="text-[10px] text-accent font-mono font-bold">📞 {sitePhone}</p>
                             {loc.mapsUrl && (
                               <a
                                 href={loc.mapsUrl}
@@ -547,7 +544,7 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
                       </div>
                       <p className="text-[10px] text-muted-foreground font-normal leading-tight">{loc.address}</p>
                       <div className="flex items-center justify-between pt-0.5">
-                        <span className="text-[10px] text-accent font-mono font-medium">📞 {loc.phone}</span>
+                        <span className="text-[10px] text-accent font-mono font-medium">📞 {sitePhone}</span>
                         {loc.mapsUrl && (
                           <a
                             href={loc.mapsUrl}

@@ -206,6 +206,14 @@ export async function updateHomepageConfig(req: Request, res: Response, next: Ne
       }
     }
 
+    if (typeof body.consultationPhone === "string" && body.consultationPhone.trim()) {
+      await settingsCol.updateOne(
+        { key: "studio_profile" },
+        { $set: { key: "studio_profile", "value.phone": body.consultationPhone.trim(), updatedAt: now } },
+        { upsert: true }
+      );
+    }
+
     // Sync database collections if process steps, materials, or testimonials are supplied
     if (Array.isArray(body.processSteps) && body.processSteps.length > 0) {
       const processCol = await getCollection<ProcessStepDoc>("processSteps");
