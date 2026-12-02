@@ -70,6 +70,8 @@ const homeQuery = queryOptions({
   refetchOnMount: "always",
   refetchOnWindowFocus: true,
   refetchInterval: false,
+  placeholderData: (prev) => prev,
+  retry: 2,
 });
 
 export const Route = createFileRoute("/")({
@@ -289,14 +291,15 @@ export function HomePage() {
           AUTOSCROLLING / AUTO-ADVANCING SLIDER (3-second duration)
           ========================================================================= */}
       <section
-        className="group/hero relative isolate w-full aspect-[4/5] min-h-[460px] max-h-[580px] sm:aspect-[16/10] lg:h-[calc(100vh-140px)] lg:min-h-[540px] lg:max-h-[740px] overflow-hidden flex flex-col justify-end pt-4 pb-5 sm:pb-8 select-none"
+        className="group/hero relative isolate w-full aspect-[4/5] min-h-[460px] max-h-[580px] sm:aspect-[16/10] lg:h-[calc(100vh-140px)] lg:min-h-[540px] lg:max-h-[740px] overflow-hidden flex flex-col justify-end pt-4 pb-5 sm:pb-8 select-none bg-stone-950"
       >
-        {/* Background Images with Smooth Crossfade (only mount active/visited slides to avoid competing with LCP) */}
-        {heroSlides.map((slide, idx) => {
-          if (idx !== 0 && idx !== currentSlide && idx !== (currentSlide + 1) % heroSlides.length) {
-            return null;
-          }
-          return (
+        {/* Background Images with Smooth Crossfade — only render once live CMS data is ready so no stale fallback photo flashes */}
+        {rawData &&
+          heroSlides.map((slide, idx) => {
+            if (idx !== 0 && idx !== currentSlide && idx !== (currentSlide + 1) % heroSlides.length) {
+              return null;
+            }
+            return (
             <div
               key={slide.id}
               className={cn(
