@@ -563,9 +563,10 @@ function AuthPage() {
           {/* Right Column: Architectural Visual Sanctuary */}
           <div className="lg:col-span-6 relative hidden lg:block bg-secondary/20 min-h-[560px]">
             <DriveImage
-              src={GOOGLE_DRIVE_PHOTOS[2]?.url || "https://lh3.googleusercontent.com/d/1Xl45R4J6Rvhq8m7kL_wK3Wb1Z0d17_0_"}
-              alt="Right Angle Architectural Project"
-              className="absolute inset-0 size-full object-cover"
+              src="https://lh3.googleusercontent.com/d/1FYRK5r8RNuWw8TemnMt45lFezBgpSHlQ"
+              driveId="1FYRK5r8RNuWw8TemnMt45lFezBgpSHlQ"
+              alt="Right Angle Design Studio Founders"
+              className="absolute inset-0 size-full object-cover object-top"
               wrapperClassName="size-full"
               priority
             />
