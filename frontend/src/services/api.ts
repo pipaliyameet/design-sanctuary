@@ -9,37 +9,23 @@ class ApiClient {
   }
 
   private getToken(): string | null {
-    if (typeof window !== "undefined") {
-      const stored = localStorage.getItem("studio_auth_token");
-      if (stored && stored.trim()) return stored.trim();
-      try {
-        const match = document.cookie.match(/(?:^|;\s*)studio_auth_token=([^;]+)/);
-        if (match && match[1]) {
-          const cookieToken = decodeURIComponent(match[1]).trim();
-          if (cookieToken) {
-            localStorage.setItem("studio_auth_token", cookieToken);
-            return cookieToken;
-          }
-        }
-      } catch {}
-    }
     return null;
   }
 
-  public setToken(token: string) {
-    if (typeof window !== "undefined" && token) {
-      localStorage.setItem("studio_auth_token", token.trim());
+  public setToken(_token: string) {
+    // Authentication tokens are managed via HttpOnly cookies; do not persist sensitive tokens in localStorage.
+    if (typeof window !== "undefined") {
       try {
-        document.cookie = `studio_auth_token=${encodeURIComponent(token.trim())}; path=/; max-age=604800; SameSite=Lax`;
+        localStorage.removeItem("studio_auth_token");
       } catch {}
     }
   }
 
   public clearToken() {
     if (typeof window !== "undefined") {
-      localStorage.removeItem("studio_auth_token");
-      localStorage.removeItem("studio_user");
       try {
+        localStorage.removeItem("studio_auth_token");
+        localStorage.removeItem("studio_user");
         document.cookie = "studio_auth_token=; path=/; max-age=0; SameSite=Lax";
       } catch {}
     }
@@ -88,6 +74,14 @@ class ApiClient {
         if (typeof window !== "undefined") {
           try {
             localStorage.removeItem("studio_user");
+            if (json.code === "SESSION_EXPIRED") {
+              sessionStorage.setItem("rads_session_expired", "1");
+              window.dispatchEvent(
+                new CustomEvent("studio:session-expired", {
+                  detail: { message: json.message || "Your session has expired. Please log in again." },
+                }),
+              );
+            }
           } catch {}
         }
       }

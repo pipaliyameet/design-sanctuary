@@ -6,6 +6,9 @@ import { getCollection } from "../config/database.js";
 
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
   if (!req.user) {
+    if (req.authError) {
+      return sendError(res, req.authError.message, 401, req.authError.code);
+    }
     return sendError(res, "Authentication required. Please log in to proceed.", 401, "UNAUTHORIZED");
   }
   return next();
@@ -13,6 +16,9 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
 
 export function requireStaff(req: Request, res: Response, next: NextFunction) {
   if (!req.user) {
+    if (req.authError) {
+      return sendError(res, req.authError.message, 401, req.authError.code);
+    }
     return sendError(res, "Authentication required.", 401, "UNAUTHORIZED");
   }
 
@@ -25,6 +31,9 @@ export function requireStaff(req: Request, res: Response, next: NextFunction) {
 
 export function requireAdmin(req: Request, res: Response, next: NextFunction) {
   if (!req.user) {
+    if (req.authError) {
+      return sendError(res, req.authError.message, 401, req.authError.code);
+    }
     return sendError(res, "Authentication required.", 401, "UNAUTHORIZED");
   }
 
@@ -38,6 +47,9 @@ export function requireAdmin(req: Request, res: Response, next: NextFunction) {
 export function requireRole(allowedRoles: AppRole[]) {
   return (req: Request, res: Response, next: NextFunction) => {
     if (!req.user) {
+      if (req.authError) {
+        return sendError(res, req.authError.message, 401, req.authError.code);
+      }
       return sendError(res, "Authentication required.", 401, "UNAUTHORIZED");
     }
 

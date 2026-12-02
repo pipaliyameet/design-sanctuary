@@ -1126,6 +1126,9 @@ async function ensureDatabaseIndexes(db: Db): Promise<void> {
   try {
     await Promise.allSettled([
       db.collection("users").createIndex({ email: 1 }, { unique: true }),
+      db.collection("sessions").createIndex({ sessionId: 1 }, { unique: true }),
+      db.collection("sessions").createIndex({ userId: 1 }),
+      db.collection("sessions").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
       db.collection("loginAttempts").createIndex({ key: 1 }, { unique: true }),
       db.collection("loginAttempts").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
       db.collection("clients").createIndex({ email: 1 }),

@@ -45,8 +45,9 @@ function GoogleIcon({ className = "size-4" }: { className?: string }) {
 }
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { redirect?: string; expired?: string } => ({
     redirect: (search.redirect as string) || undefined,
+    expired: (search.expired as string) || undefined,
   }),
   component: AuthPage,
   head: () => ({
@@ -74,7 +75,18 @@ function AuthPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const flag = sessionStorage.getItem("rads_session_expired");
+        if (flag === "1" || search.expired === "1") {
+          sessionStorage.removeItem("rads_session_expired");
+          return "Your session has expired. Please log in again.";
+        }
+      } catch {}
+    }
+    return search.expired === "1" ? "Your session has expired. Please log in again." : null;
+  });
   const [busy, setBusy] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [lockoutUntilMs, setLockoutUntilMs] = useState<number | null>(() => {
@@ -563,10 +575,9 @@ function AuthPage() {
           {/* Right Column: Architectural Visual Sanctuary */}
           <div className="lg:col-span-6 relative hidden lg:block bg-secondary/20 min-h-[560px]">
             <DriveImage
-              src="https://lh3.googleusercontent.com/d/1FYRK5r8RNuWw8TemnMt45lFezBgpSHlQ"
-              driveId="1FYRK5r8RNuWw8TemnMt45lFezBgpSHlQ"
-              alt="Right Angle Design Studio Founders"
-              className="absolute inset-0 size-full object-cover object-top"
+              src={GOOGLE_DRIVE_PHOTOS[2]?.url || "https://lh3.googleusercontent.com/d/1Xl45R4J6Rvhq8m7kL_wK3Wb1Z0d17_0_"}
+              alt="Right Angle Architectural Project"
+              className="absolute inset-0 size-full object-cover"
               wrapperClassName="size-full"
               priority
             />

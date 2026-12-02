@@ -9,11 +9,12 @@ export interface TokenPayload {
   roles: AppRole[];
   isStaff: boolean;
   clientIds?: string[];
+  sessionId?: string;
 }
 
-export function signToken(payload: TokenPayload): string {
+export function signToken(payload: TokenPayload, expiresInSeconds?: number): string {
   return jwt.sign(payload, env.JWT_SECRET, {
-    expiresIn: env.JWT_EXPIRES_IN as any,
+    expiresIn: (expiresInSeconds ?? env.JWT_EXPIRES_IN) as any,
   });
 }
 

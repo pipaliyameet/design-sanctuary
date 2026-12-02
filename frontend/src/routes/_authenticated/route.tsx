@@ -37,11 +37,19 @@ export const Route = createFileRoute("/_authenticated")({
       };
     }
 
-    // Unauthenticated access strictly redirects to login page
+    // Unauthenticated or expired access strictly redirects to login page
+    let isExpired = false;
+    try {
+      if (sessionStorage.getItem("rads_session_expired") === "1") {
+        isExpired = true;
+      }
+    } catch {}
+
     throw redirect({
       to: "/auth",
       search: {
         redirect: location.pathname || "/studio/media",
+        ...(isExpired ? { expired: "1" } : {}),
       },
     });
   },

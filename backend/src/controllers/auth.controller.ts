@@ -5,7 +5,13 @@ import { google } from "googleapis";
 import { getCollection } from "../config/database.js";
 import { UserDoc, ClientDoc } from "../models/types.js";
 import { hashPassword, verifyPassword } from "../utils/password.js";
-import { signToken } from "../utils/jwt.js";
+import {
+  clearSessionCookie,
+  issueUserSession,
+  revokeSessionById,
+  revokeUserSessions,
+  setSessionCookie,
+} from "../utils/session.js";
 import { sendSuccess, sendError } from "../utils/response.js";
 import { env } from "../config/env.js";
 import { invalidateAuthUserCache } from "../middleware/auth.middleware.js";
@@ -214,7 +220,7 @@ export async function login(req: Request, res: Response, next: NextFunction) {
       }
     );
 
-    const token = signToken({
+    const session = await issueUserSession({
       userId: String(user._id),
       email: user.email,
       fullName: user.fullName,
@@ -223,16 +229,12 @@ export async function login(req: Request, res: Response, next: NextFunction) {
       clientIds: user.clientIds,
     });
 
-    res.cookie(env.COOKIE_NAME, token, {
-      httpOnly: true,
-      secure: env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      path: "/",
-    });
+    setSessionCookie(res, session.token, session.maxAgeMs);
 
     return sendSuccess(res, {
-      token,
+      token: session.token,
+      expiresAt: session.expiresAt.toISOString(),
+      sessionLifetimeDays: session.sessionLifetimeDays,
       user: {
         userId: String(user._id),
         id: String(user._id),
@@ -375,7 +377,7 @@ export async function googleLogin(req: Request, res: Response, next: NextFunctio
     }
     invalidateAuthUserCache(String(user._id));
 
-    const token = signToken({
+    const session = await issueUserSession({
       userId: String(user._id),
       email: user.email,
       fullName: user.fullName,
@@ -384,18 +386,14 @@ export async function googleLogin(req: Request, res: Response, next: NextFunctio
       clientIds: user.clientIds,
     });
 
-    res.cookie(env.COOKIE_NAME, token, {
-      httpOnly: true,
-      secure: env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      path: "/",
-    });
+    setSessionCookie(res, session.token, session.maxAgeMs);
 
     return sendSuccess(
       res,
       {
-        token,
+        token: session.token,
+        expiresAt: session.expiresAt.toISOString(),
+        sessionLifetimeDays: session.sessionLifetimeDays,
         user: {
           userId: String(user._id),
           id: String(user._id),
@@ -480,7 +478,7 @@ export async function signup(req: Request, res: Response, next: NextFunction) {
       newUserDoc.clientIds = [clientId];
     }
 
-    const token = signToken({
+    const session = await issueUserSession({
       userId: newUserId,
       email: newUserDoc.email,
       fullName: newUserDoc.fullName,
@@ -489,16 +487,12 @@ export async function signup(req: Request, res: Response, next: NextFunction) {
       clientIds: newUserDoc.clientIds,
     });
 
-    res.cookie(env.COOKIE_NAME, token, {
-      httpOnly: true,
-      secure: env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      path: "/",
-    });
+    setSessionCookie(res, session.token, session.maxAgeMs);
 
     return sendSuccess(res, {
-      token,
+      token: session.token,
+      expiresAt: session.expiresAt.toISOString(),
+      sessionLifetimeDays: session.sessionLifetimeDays,
       user: {
         userId: newUserId,
         id: newUserId,
@@ -516,17 +510,19 @@ export async function signup(req: Request, res: Response, next: NextFunction) {
 }
 
 export async function logout(req: Request, res: Response) {
-  res.clearCookie(env.COOKIE_NAME, {
-    httpOnly: true,
-    secure: env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-  });
+  await revokeSessionById(req.tokenPayload?.sessionId, "logout").catch(() => {});
+  if (req.user?.id) {
+    invalidateAuthUserCache(req.user.id);
+  }
+  clearSessionCookie(res);
   return sendSuccess(res, { ok: true }, "Logged out successfully.");
 }
 
 export async function getMe(req: Request, res: Response) {
   if (!req.user) {
+    if (req.authError) {
+      return sendError(res, req.authError.message, 401, req.authError.code);
+    }
     return sendSuccess(res, null);
   }
 
@@ -541,7 +537,22 @@ export async function getMe(req: Request, res: Response) {
     roles: req.user.roles,
     isStaff: req.user.isStaff,
     clientIds: req.user.clientIds ?? [],
+    sessionExpiresAt: req.sessionDoc?.expiresAt ? new Date(req.sessionDoc.expiresAt).toISOString() : null,
   });
+}
+
+export async function revokeUserSessionsHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    const targetUserId = String(req.params.userId || "").trim();
+    if (!targetUserId) {
+      return sendError(res, "User ID is required.", 400, "BAD_REQUEST");
+    }
+    const revokedCount = await revokeUserSessions(targetUserId, "admin_revoked");
+    invalidateAuthUserCache(targetUserId);
+    return sendSuccess(res, { userId: targetUserId, revokedCount }, "User sessions revoked.");
+  } catch (err) {
+    next(err);
+  }
 }
 
 export async function updateProfile(req: Request, res: Response, next: NextFunction) {
@@ -568,27 +579,11 @@ export async function updateProfile(req: Request, res: Response, next: NextFunct
       return sendError(res, "User not found.", 404);
     }
 
-    const token = signToken({
-      userId: String(result._id),
-      email: result.email,
-      fullName: result.fullName,
-      roles: result.roles,
-      isStaff: result.isStaff,
-      clientIds: result.clientIds,
-    });
-
-    res.cookie(env.COOKIE_NAME, token, {
-      httpOnly: true,
-      secure: env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      path: "/",
-    });
+    invalidateAuthUserCache(String(result._id));
 
     return sendSuccess(
       res,
       {
-        token,
         user: {
           userId: String(result._id),
           id: String(result._id),

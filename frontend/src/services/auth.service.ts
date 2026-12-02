@@ -4,11 +4,10 @@ import { SessionUser } from "../types/api";
 export const authService = {
   async login(credentials: { email: string; password: string }): Promise<{ user: SessionUser; token: string }> {
     const data = await api.post<{ user: SessionUser; token: string }>("/auth/login", credentials);
-    if (data?.token) {
-      api.setToken(data.token);
-    }
     if (data?.user && typeof window !== "undefined") {
       try {
+        sessionStorage.removeItem("rads_session_expired");
+        localStorage.removeItem("studio_auth_token");
         localStorage.setItem("studio_user", JSON.stringify(data.user));
       } catch {}
     }
@@ -23,11 +22,10 @@ export const authService = {
     picture?: string;
   }): Promise<{ user: SessionUser; token: string }> {
     const data = await api.post<{ user: SessionUser; token: string }>("/auth/google", payload);
-    if (data?.token) {
-      api.setToken(data.token);
-    }
     if (data?.user && typeof window !== "undefined") {
       try {
+        sessionStorage.removeItem("rads_session_expired");
+        localStorage.removeItem("studio_auth_token");
         localStorage.setItem("studio_user", JSON.stringify(data.user));
       } catch {}
     }
@@ -43,11 +41,10 @@ export const authService = {
     role?: string;
   }): Promise<{ user: SessionUser; token: string }> {
     const data = await api.post<{ user: SessionUser; token: string }>("/auth/signup", payload);
-    if (data?.token) {
-      api.setToken(data.token);
-    }
     if (data?.user && typeof window !== "undefined") {
       try {
+        sessionStorage.removeItem("rads_session_expired");
+        localStorage.removeItem("studio_auth_token");
         localStorage.setItem("studio_user", JSON.stringify(data.user));
       } catch {}
     }
@@ -55,28 +52,22 @@ export const authService = {
   },
 
   async logout(): Promise<{ ok: boolean }> {
-    api.clearToken();
-    if (typeof window !== "undefined") {
-      try {
-        localStorage.removeItem("studio_user");
-      } catch {}
-    }
     try {
       return await api.post<{ ok: boolean }>("/auth/logout");
     } catch {
       return { ok: true };
+    } finally {
+      api.clearToken();
+      if (typeof window !== "undefined") {
+        try {
+          sessionStorage.removeItem("rads_session_expired");
+          localStorage.removeItem("studio_user");
+        } catch {}
+      }
     }
   },
 
   async getMe(): Promise<SessionUser | null> {
-    if (typeof window !== "undefined") {
-      const storedToken = localStorage.getItem("studio_auth_token");
-      if (!storedToken) {
-        localStorage.removeItem("studio_user");
-        return null;
-      }
-    }
-
     try {
       const user = await api.get<SessionUser | null>("/auth/me");
       if (user && typeof window !== "undefined") {
@@ -84,18 +75,19 @@ export const authService = {
           localStorage.setItem("studio_user", JSON.stringify(user));
         } catch {}
       } else if (!user && typeof window !== "undefined") {
-        // Server returned null user -> invalidate stale client token
         api.clearToken();
         try {
           localStorage.removeItem("studio_user");
         } catch {}
       }
       return user;
-    } catch {
-      // Invalidate invalid/expired token and stale storage
+    } catch (err: any) {
       api.clearToken();
       if (typeof window !== "undefined") {
         try {
+          if (err?.code === "SESSION_EXPIRED") {
+            sessionStorage.setItem("rads_session_expired", "1");
+          }
           localStorage.removeItem("studio_user");
         } catch {}
       }

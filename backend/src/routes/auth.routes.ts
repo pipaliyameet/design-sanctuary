@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { login, googleLogin, logout, getMe, updateProfile } from "../controllers/auth.controller.js";
-import { requireAuth } from "../middleware/role.middleware.js";
+import { login, googleLogin, logout, getMe, updateProfile, revokeUserSessionsHandler } from "../controllers/auth.controller.js";
+import { requireAuth, requireAdmin } from "../middleware/role.middleware.js";
 
 const router = Router();
 
@@ -23,6 +23,7 @@ router.post("/register", (_req, res) => {
 router.post("/logout", logout);
 router.get("/me", getMe);
 router.patch("/profile", requireAuth, updateProfile);
+router.post("/revoke-sessions/:userId", requireAuth, requireAdmin, revokeUserSessionsHandler);
 
 export default router;
 

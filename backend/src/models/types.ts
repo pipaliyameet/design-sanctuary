@@ -21,6 +21,20 @@ export interface UserDoc {
   updatedAt: Date;
 }
 
+export interface SessionDoc {
+  _id?: ObjectId | string;
+  sessionId: string;
+  userId: string;
+  email: string;
+  rolesSnapshot: AppRole[];
+  isStaffSnapshot: boolean;
+  createdAt: Date;
+  expiresAt: Date;
+  revokedAt?: Date | null;
+  revokedReason?: string | null;
+  lastVerifiedAt?: Date | null;
+}
+
 export interface ClientDoc {
   _id?: ObjectId | string;
   name: string;
