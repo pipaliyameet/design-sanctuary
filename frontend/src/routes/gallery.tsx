@@ -49,7 +49,6 @@ export const Route = createFileRoute("/gallery")({
       description:
         "Explore high-resolution architectural interior photographs from our archive: living salons, master retreats, fluted stone foyers, and bespoke joinery.",
       path: "/gallery",
-      image: "https://lh3.googleusercontent.com/d/1Du9bv87hjZ8ySVHnckG5lSL1xQjvxogE",
     }),
 });
 

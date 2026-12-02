@@ -34,7 +34,6 @@ export const Route = createFileRoute("/projects/$slug")({
       ogTitle: study.title,
       description,
       path: `/projects/${study.slug || params.slug}`,
-      image: study.heroImage,
       type: "article",
     });
   },

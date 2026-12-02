@@ -1,7 +1,7 @@
 export const SITE_URL = "https://right-angle-design-studio.vercel.app";
 export const SITE_NAME = "Right Angle Design Studio";
 export const DEFAULT_OG_IMAGE =
-  "https://lh3.googleusercontent.com/d/15clt4Yd8vTjmvSYk0W7KhZbJDwjOETmm=w1200-h630-p";
+  "https://right-angle-design-studio.vercel.app/brand-assets/og-studio-logo-1200x630.png";
 
 /**
  * Extracts a Google Drive file ID from common Drive or lh3 URLs.
