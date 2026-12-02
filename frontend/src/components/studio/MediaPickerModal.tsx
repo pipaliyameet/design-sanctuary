@@ -1,8 +1,8 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Search, Check, X, Image as ImageIcon, Sparkles, Filter, CheckCircle2, ArrowRight } from "lucide-react";
+import { Search, Check, Image as ImageIcon, Loader2, CheckCircle2, ArrowRight } from "lucide-react";
 import { mediaService } from "@/services/media.service";
-import { GOOGLE_DRIVE_PHOTOS, isPhotoDeleted } from "@/lib/google-drive-photos";
+import { isPhotoDeleted } from "@/lib/google-drive-photos";
 import { DriveImage } from "@/components/site/DriveImage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,49 +35,56 @@ export function MediaPickerModal({
 }: MediaPickerModalProps) {
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
-  const [selectedItem, setSelectedItem] = useState<{ url: string; title: string; category?: string } | null>(null);
+  const [selectedItem, setSelectedItem] = useState<{
+    url: string;
+    driveFileId?: string;
+    title: string;
+    category?: string;
+    categoryId?: string;
+  } | null>(null);
 
-  // Fetch registered MongoDB media
-  const { data: dbMedia } = useQuery({
+  // Fetch registered MongoDB media and managed categories
+  const { data: dbMedia, isLoading: isMediaLoading } = useQuery({
     queryKey: ["media", "picker"],
     queryFn: () => mediaService.list(),
     enabled: open,
+    staleTime: 1000 * 30,
   });
 
-  // Source photos from database or filtered Google Drive archive
-  const allPhotos = useMemo(() => {
-    // If live MongoDB media is loaded, it is the authoritative source
-    if (dbMedia && Array.isArray(dbMedia) && dbMedia.length > 0) {
-      return dbMedia
-        .filter(
-          (m: any) =>
-            !isPhotoDeleted(m.id) &&
-            !isPhotoDeleted(m._id) &&
-            !isPhotoDeleted(m.driveFileId) &&
-            !isPhotoDeleted(m.url) &&
-            !isPhotoDeleted(m.driveUrl),
-        )
-        .map((m: any) => ({
-          url:
-            m.url ||
-            m.driveUrl ||
-            (m.driveFileId ? `https://lh3.googleusercontent.com/d/${m.driveFileId}` : ""),
-          title: m.caption || m.fileName || m.title || "Studio Media",
-          category: m.category || "Living & Salon",
-          tags: m.tags || [],
-          room: m.room || undefined,
-        }))
-        .filter((item) => Boolean(item.url));
-    }
+  const { data: categoriesData } = useQuery({
+    queryKey: ["media", "categories"],
+    queryFn: () => mediaService.listCategories(),
+    enabled: open,
+    staleTime: 1000 * 60,
+  });
 
-    // Fallback to active Drive Photos (with deleted photos excluded)
-    return GOOGLE_DRIVE_PHOTOS.filter((p) => !isPhotoDeleted(p.id) && !isPhotoDeleted(p.url)).map((p) => ({
-      url: p.url,
-      title: p.title || p.fileName || "Studio Photo",
-      category: p.category || "Living & Salon",
-      tags: p.tags || [],
-      room: (p as any).room,
-    }));
+  // Source all real photographs from MongoDB / Google Drive Vault
+  const allPhotos = useMemo(() => {
+    if (!dbMedia || !Array.isArray(dbMedia)) return [];
+    return dbMedia
+      .filter(
+        (m: any) =>
+          m.mediaType !== "video" &&
+          !(typeof m.mimeType === "string" && m.mimeType.startsWith("video/")) &&
+          !isPhotoDeleted(m.id) &&
+          !isPhotoDeleted(m._id) &&
+          !isPhotoDeleted(m.driveFileId) &&
+          !isPhotoDeleted(m.url) &&
+          !isPhotoDeleted(m.driveUrl),
+      )
+      .map((m: any) => ({
+        url:
+          m.url ||
+          m.driveUrl ||
+          (m.driveFileId ? `https://lh3.googleusercontent.com/d/${m.driveFileId}` : ""),
+        driveFileId: m.driveFileId ? String(m.driveFileId) : undefined,
+        title: m.title || m.caption || m.fileName || "Studio Media",
+        category: m.category || "Uncategorized",
+        categoryId: m.categoryId ? String(m.categoryId) : undefined,
+        tags: Array.isArray(m.tags) ? m.tags : [],
+        room: m.room || undefined,
+      }))
+      .filter((item) => Boolean(item.url));
   }, [dbMedia]);
 
   // Set default selection to currently active URL when modal opens
@@ -97,17 +104,42 @@ export function MediaPickerModal({
   }, [open, currentUrl, allPhotos]);
 
   const categories = useMemo(() => {
-    const set = new Set<string>(["All"]);
-    allPhotos.forEach((p) => {
-      if (p.category) set.add(p.category);
-    });
-    return Array.from(set);
-  }, [allPhotos]);
+    const list: string[] = ["All"];
+    const seen = new Set<string>(["all"]);
+
+    if (categoriesData?.categories) {
+      for (const c of categoriesData.categories) {
+        const name = (c.name || "").trim();
+        if (name && name.toLowerCase() !== "videos" && !seen.has(name.toLowerCase())) {
+          seen.add(name.toLowerCase());
+          list.push(name);
+        }
+      }
+    }
+
+    for (const p of allPhotos) {
+      const cat = (p.category || "").trim();
+      if (cat && cat.toLowerCase() !== "videos" && !seen.has(cat.toLowerCase())) {
+        seen.add(cat.toLowerCase());
+        list.push(cat);
+      }
+    }
+
+    return list;
+  }, [categoriesData, allPhotos]);
 
   const filteredPhotos = useMemo(() => {
     let result = allPhotos;
     if (selectedCategory !== "All") {
-      result = result.filter((p) => p.category.toLowerCase() === selectedCategory.toLowerCase());
+      const targetLower = selectedCategory.trim().toLowerCase();
+      const matchedCatObj = categoriesData?.categories?.find(
+        (c) => c.name.trim().toLowerCase() === targetLower,
+      );
+      result = result.filter(
+        (p) =>
+          (matchedCatObj?.id && p.categoryId === matchedCatObj.id) ||
+          p.category.trim().toLowerCase() === targetLower,
+      );
     }
     if (search.trim()) {
       const q = search.toLowerCase();
@@ -115,11 +147,11 @@ export function MediaPickerModal({
         (p) =>
           p.title.toLowerCase().includes(q) ||
           p.category.toLowerCase().includes(q) ||
-          p.tags.some((t) => t.toLowerCase().includes(q)),
+          p.tags.some((t: string) => t.toLowerCase().includes(q)),
       );
     }
     return result;
-  }, [allPhotos, selectedCategory, search]);
+  }, [allPhotos, selectedCategory, search, categoriesData]);
 
   const handleConfirm = () => {
     if (selectedItem) {
@@ -184,7 +216,12 @@ export function MediaPickerModal({
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 flex-1 min-h-0 overflow-hidden py-1">
           {/* Left: Photos Grid */}
           <div className="md:col-span-8 overflow-y-auto pr-1 h-full rounded border border-border/50 p-2 bg-background/30">
-            {filteredPhotos.length === 0 ? (
+            {isMediaLoading ? (
+              <div className="flex flex-col items-center justify-center h-full text-center p-6 text-muted-foreground">
+                <Loader2 className="size-7 animate-spin text-accent mb-2" />
+                <p className="text-xs font-medium">Loading all Google Drive Vault photographs…</p>
+              </div>
+            ) : filteredPhotos.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full border border-dashed border-border rounded text-center p-6 text-muted-foreground">
                 <ImageIcon className="size-8 stroke-[1.5] mb-2 opacity-60" />
                 <p className="text-xs font-medium">No matching Google Drive photographs found.</p>
@@ -196,7 +233,7 @@ export function MediaPickerModal({
                   const isSelected = selectedItem?.url === photo.url;
                   return (
                     <button
-                      key={idx}
+                      key={photo.driveFileId || idx}
                       type="button"
                       onClick={() => setSelectedItem(photo)}
                       onDoubleClick={() => handleDoubleClick(photo)}
@@ -208,6 +245,9 @@ export function MediaPickerModal({
                     >
                       <DriveImage
                         src={photo.url}
+                        driveId={photo.driveFileId}
+                        targetWidth={480}
+                        sizes="180px"
                         alt={photo.title}
                         className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
                       />
