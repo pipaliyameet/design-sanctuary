@@ -19,14 +19,13 @@ export const Route = createFileRoute("/services")({
     }
   },
   component: ServicesPage,
-  head: ({ loaderData }) =>
+  head: () =>
     buildSeoHead({
       title: "Interior Design Services & Turnkey Execution | Right Angle Design Studio",
       ogTitle: "Studio Services — Right Angle Design Studio",
       description:
         "Comprehensive interior design disciplines by Right Angle Design Studio: architecture & interior design, landscape design, project consultancy, and turnkey projects.",
       path: "/services",
-      image: loaderData?.[0]?.image || "https://lh3.googleusercontent.com/d/18ZSfvj53ZvlAwj7l6-7la5FHHXcbadWg",
     }),
 });
 

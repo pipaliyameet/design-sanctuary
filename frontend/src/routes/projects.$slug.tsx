@@ -27,7 +27,6 @@ export const Route = createFileRoute("/projects/$slug")({
 
     const intro = study.summary || study.subtitle || "";
     const spaceType = (study as any).space_type || (study as any).spaceType;
-    const heroImage = (study as any).hero_image || (study as any).heroImage;
     const metaParts = [spaceType, study.location].filter(Boolean).join(" · ");
     const description = [metaParts, intro].filter(Boolean).join(" — ").slice(0, 220);
 
@@ -36,7 +35,6 @@ export const Route = createFileRoute("/projects/$slug")({
       ogTitle: study.title,
       description,
       path: `/projects/${study.slug || params.slug}`,
-      image: heroImage,
       type: "website",
     });
   },
