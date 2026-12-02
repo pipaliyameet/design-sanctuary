@@ -543,9 +543,9 @@ function AuthPage() {
                 {errorMessage && !isLockedOut && (
                   <div
                     role="alert"
-                    className="flex items-start gap-2.5 p-3 text-sm rounded border border-destructive/40 bg-destructive/10 text-destructive animate-in fade-in duration-200"
+                    className="flex items-start gap-2.5 p-3 text-sm rounded border border-red-500/50 bg-red-500/10 text-red-600 dark:text-red-400 animate-in fade-in duration-200"
                   >
-                    <AlertCircle className="size-4 shrink-0 mt-0.5" />
+                    <AlertCircle className="size-4 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
                     <div className="flex-1 font-medium leading-relaxed">{errorMessage}</div>
                   </div>
                 )}

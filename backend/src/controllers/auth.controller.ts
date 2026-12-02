@@ -183,7 +183,13 @@ export async function login(req: Request, res: Response, next: NextFunction) {
           lockedUntil: lu.toISOString(),
         });
       }
-      return sendError(res, "Invalid email address or password.", 401, "INVALID_CREDENTIALS");
+      const remainingAttempts = Math.max(0, MAX_FAILED_LOGIN_ATTEMPTS - acctFail.attempts);
+      return res.status(401).json({
+        success: false,
+        message: `Invalid email address or password. ${remainingAttempts} ${remainingAttempts === 1 ? "attempt" : "attempts"} remaining.`,
+        code: "INVALID_CREDENTIALS",
+        remainingAttempts,
+      });
     }
 
     const isValid = await verifyPassword(password, user.passwordHash);
@@ -205,7 +211,13 @@ export async function login(req: Request, res: Response, next: NextFunction) {
           lockedUntil: lu.toISOString(),
         });
       }
-      return sendError(res, "Invalid email address or password.", 401, "INVALID_CREDENTIALS");
+      const remainingAttempts = Math.max(0, MAX_FAILED_LOGIN_ATTEMPTS - acctFail.attempts);
+      return res.status(401).json({
+        success: false,
+        message: `Invalid email address or password. ${remainingAttempts} ${remainingAttempts === 1 ? "attempt" : "attempts"} remaining.`,
+        code: "INVALID_CREDENTIALS",
+        remainingAttempts,
+      });
     }
 
     // Successful authentication — reset failed attempts
