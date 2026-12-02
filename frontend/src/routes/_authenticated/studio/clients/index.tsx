@@ -229,18 +229,13 @@ function ClientsDirectoryPage() {
 
                     <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/50">
                       {hasFavorites ? (
-                        <button
-                          type="button"
-                          onClick={() => setSelectedClientForFavorites(client)}
-                          className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20 hover:bg-rose-500/20 transition-colors cursor-pointer"
-                        >
+                        <span className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20">
                           <Heart className="size-3 fill-rose-500 text-rose-500" />
-                          <span>{client.favoritesCount} Saved Photos</span>
-                          <Eye className="size-3 ml-0.5 opacity-70" />
-                        </button>
+                          <span>{client.favoritesCount}</span>
+                        </span>
                       ) : (
                         <span className="text-muted-foreground/60 text-[11px] italic font-mono">
-                          0 saved inspirations
+                          0
                         </span>
                       )}
 
