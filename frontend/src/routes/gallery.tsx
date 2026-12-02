@@ -396,8 +396,25 @@ function GalleryPage() {
             </div>
           ) : (
             <>
+          {isPhotosLoading && paginated.items.length > 0 && (
+            <div
+              className="absolute inset-x-0 top-24 z-10 flex items-center justify-center"
+              aria-live="polite"
+              aria-label="Loading gallery"
+            >
+              <Loader2 className="size-9 animate-spin text-accent" />
+            </div>
+          )}
+
           {paginated.items.length > 0 ? (
-            <div className={cn("transition-opacity duration-300 ease-out", isGalleryFetching && "opacity-75")}>
+            <div
+              className={cn(
+                "transition-opacity duration-500 ease-out",
+                isPhotosLoading
+                  ? "opacity-0 pointer-events-none select-none"
+                  : "opacity-100",
+              )}
+            >
               {/* Masonry / Grid Modes */}
             {layout === "masonry" && (
               <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-6 space-y-6">
@@ -794,7 +811,7 @@ function PhotoCardItem({
         ) : (
           <DriveImage
             priority={isAboveFold}
-            eager={isAboveFold}
+            eager
             targetWidth={isCinematic ? 1200 : 800}
             sizes={
               isCinematic

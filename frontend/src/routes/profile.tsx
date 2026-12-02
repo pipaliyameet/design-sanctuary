@@ -125,9 +125,9 @@ function ClientProfilePage() {
   const handleConfirmSignOut = async () => {
     try {
       await logoutUser();
-      navigate({ to: "/" });
+      navigate({ to: "/auth" });
     } catch {
-      navigate({ to: "/" });
+      navigate({ to: "/auth" });
     } finally {
       setShowLogoutConfirm(false);
     }
