@@ -8,19 +8,17 @@ import {
   Phone,
   Calendar,
   Sparkles,
-  ExternalLink,
   Heart,
   RefreshCw,
   Copy,
   Check,
   Filter,
-  Eye,
   ShieldCheck,
   Clock,
   Image as ImageIcon,
   X,
 } from "lucide-react";
-import { clientsService, type ClientLoginItem } from "@/services/clients.service";
+import { clientsService } from "@/services/clients.service";
 import {
   AppShell,
   EmptyState,
@@ -29,17 +27,9 @@ import {
   PageTitle,
   shortDate,
 } from "@/components/app/AppShell";
-import { DriveImage } from "@/components/site/DriveImage";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -73,9 +63,6 @@ function ClientsDirectoryPage() {
   const [search, setSearch] = useState("");
   const [providerFilter, setProviderFilter] = useState<"all" | "google" | "email" | "favorites">("all");
   const [copiedEmail, setCopiedEmail] = useState<string | null>(null);
-
-  // Client Inspirations Modal State
-  const [selectedClientForFavorites, setSelectedClientForFavorites] = useState<ClientLoginItem | null>(null);
 
   // Statistics calculation
   const stats = useMemo(() => {
@@ -372,21 +359,16 @@ function ClientsDirectoryPage() {
                           </p>
                         </td>
 
-                        {/* Saved Inspirations Badge & Button */}
+                        {/* Saved Inspirations Count Only */}
                         <td className="py-3.5 px-4">
                           {hasFavorites ? (
-                            <button
-                              type="button"
-                              onClick={() => setSelectedClientForFavorites(client)}
-                              className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20 hover:bg-rose-500/20 transition-colors cursor-pointer"
-                            >
+                            <span className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20">
                               <Heart className="size-3 fill-rose-500 text-rose-500" />
-                              <span>{client.favoritesCount} Saved Photos</span>
-                              <Eye className="size-3 ml-0.5 opacity-70" />
-                            </button>
+                              <span>{client.favoritesCount}</span>
+                            </span>
                           ) : (
                             <span className="text-muted-foreground/60 text-[11px] italic font-mono">
-                              0 saved
+                              0
                             </span>
                           )}
                         </td>
@@ -394,18 +376,6 @@ function ClientsDirectoryPage() {
                         {/* Action Buttons */}
                         <td className="py-3.5 px-4 text-right">
                           <div className="flex items-center justify-end gap-1.5">
-                            {hasFavorites && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => setSelectedClientForFavorites(client)}
-                                className="h-7 text-xs gap-1 cursor-pointer"
-                              >
-                                <Eye className="size-3" />
-                                <span>Inspirations</span>
-                              </Button>
-                            )}
-
                             <Button
                               size="sm"
                               variant="ghost"
@@ -426,91 +396,6 @@ function ClientsDirectoryPage() {
             </div>
           </div>
         )}
-
-        {/* =========================================================================
-            CLIENT SAVED INSPIRATIONS LIGHTBOX MODAL
-            ========================================================================= */}
-        <Dialog
-          open={!!selectedClientForFavorites}
-          onOpenChange={(open) => !open && setSelectedClientForFavorites(null)}
-        >
-          <DialogContent className="w-[calc(100vw-1.5rem)] sm:w-full max-w-3xl bg-card border-border max-h-[90dvh] p-4 sm:p-6 flex flex-col">
-            <DialogHeader className="border-b border-border pb-3 shrink-0">
-              <div className="flex items-center gap-2">
-                <Heart className="size-4 text-rose-500 fill-rose-500" />
-                <DialogTitle className="font-display text-lg">
-                  {selectedClientForFavorites?.fullName}&apos;s Saved Architectural Inspirations
-                </DialogTitle>
-              </div>
-              <DialogDescription className="text-xs font-mono text-muted-foreground flex items-center gap-2 pt-1">
-                <span>{selectedClientForFavorites?.email}</span>
-                <span>·</span>
-                <span>{selectedClientForFavorites?.favoritesCount} photographs curated</span>
-              </DialogDescription>
-            </DialogHeader>
-
-            {/* Photos Grid */}
-            <div className="flex-1 overflow-y-auto py-4 pr-1">
-              {selectedClientForFavorites?.favorites && selectedClientForFavorites.favorites.length > 0 ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {selectedClientForFavorites.favorites.map((fav, idx) => (
-                    <div
-                      key={fav.id || idx}
-                      className="group relative aspect-[4/3] rounded-lg overflow-hidden border border-border bg-stone flex flex-col justify-end"
-                    >
-                      <DriveImage
-                        src={fav.thumbnailUrl || fav.url}
-                        fallbackUrls={fav.url && fav.url !== fav.thumbnailUrl ? [fav.url] : undefined}
-                        alt={fav.title}
-                        eager
-                        className="size-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        wrapperClassName="absolute inset-0 size-full"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent pointer-events-none" />
-
-                      <div className="relative z-10 p-2.5 space-y-0.5">
-                        <span className="inline-block bg-black/70 backdrop-blur-xs text-white text-[9px] font-mono uppercase px-1.5 py-0.5 rounded">
-                          {fav.category}
-                        </span>
-                        <p className="text-xs text-white font-medium leading-snug line-clamp-1">
-                          {fav.title}
-                        </p>
-                      </div>
-
-                      <a
-                        href={fav.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="absolute top-2 right-2 size-6 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-black"
-                        title="View Full Resolution"
-                      >
-                        <ExternalLink className="size-3" />
-                      </a>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="py-12 text-center text-muted-foreground text-xs">
-                  This client has not saved any architectural photos to their favorites yet.
-                </div>
-              )}
-            </div>
-
-            <div className="border-t border-border pt-3 flex items-center justify-between shrink-0">
-              <span className="text-xs text-muted-foreground">
-                Client joined {shortDate(selectedClientForFavorites?.createdAt)}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setSelectedClientForFavorites(null)}
-                className="text-xs cursor-pointer"
-              >
-                Close
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
       </div>
     </AppShell>
   );

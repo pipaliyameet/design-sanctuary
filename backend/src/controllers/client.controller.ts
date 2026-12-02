@@ -181,15 +181,7 @@ export async function listClientLogins(req: Request, res: Response, next: NextFu
           createdAt: u.createdAt,
           loginCount: u.loginCount || 1,
           favoritesCount: userFavorites.length,
-          favorites: userFavorites.map((f) => ({
-            id: f.photoId,
-            photoId: f.photoId,
-            title: f.photo?.title || "Inspiration",
-            category: f.photo?.category || "Living & Salon",
-            url: f.photo?.url || "",
-            thumbnailUrl: f.photo?.thumbnailUrl || f.photo?.url || "",
-            createdAt: f.createdAt,
-          })),
+          favorites: [],
         };
       })
     );
