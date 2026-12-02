@@ -84,13 +84,14 @@ export const Route = createFileRoute("/")({
     }
   },
   component: HomePage,
-  head: () =>
+  head: ({ loaderData }) =>
     buildSeoHead({
       title: "Right Angle Design Studio",
       ogTitle: "Right Angle Design Studio | Interior Design & Architecture",
       description:
         "Transforming spaces through thoughtful interior design and architectural excellence. Turnkey residences, penthouses, and executive spaces across Gujarat & India.",
       path: "/",
+      image: loaderData?.heroSlides?.[0]?.imageUrl || loaderData?.heroImage,
     }),
 });
 

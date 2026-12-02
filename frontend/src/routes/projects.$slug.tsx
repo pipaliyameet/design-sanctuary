@@ -26,7 +26,9 @@ export const Route = createFileRoute("/projects/$slug")({
     }
 
     const intro = study.summary || study.subtitle || "";
-    const metaParts = [study.spaceType, study.location].filter(Boolean).join(" · ");
+    const spaceType = (study as any).space_type || (study as any).spaceType;
+    const heroImage = (study as any).hero_image || (study as any).heroImage;
+    const metaParts = [spaceType, study.location].filter(Boolean).join(" · ");
     const description = [metaParts, intro].filter(Boolean).join(" — ").slice(0, 220);
 
     return buildSeoHead({
@@ -34,6 +36,7 @@ export const Route = createFileRoute("/projects/$slug")({
       ogTitle: study.title,
       description,
       path: `/projects/${study.slug || params.slug}`,
+      image: heroImage,
       type: "website",
     });
   },
@@ -42,7 +45,7 @@ export const Route = createFileRoute("/projects/$slug")({
 
 function ProjectDetailPage() {
   const data = Route.useLoaderData();
-  const study = data?.study;
+  const study: any = data?.study;
 
   if (!study) {
     return (
@@ -64,6 +67,11 @@ function ProjectDetailPage() {
     );
   }
 
+  const spaceType = study.space_type || study.spaceType;
+  const areaSqft = study.area_sqft || study.areaSqft || 0;
+  const heroImage = study.hero_image || study.heroImage;
+  const clientBrief = study.client_brief || study.clientBrief;
+
   return (
     <PublicShell>
       <article className="mx-auto max-w-6xl px-4 sm:px-8 py-10 sm:py-16 space-y-10">
@@ -78,7 +86,7 @@ function ProjectDetailPage() {
           <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-muted-foreground uppercase tracking-wider">
             <span className="inline-flex items-center gap-1">
               <Sparkles className="size-3 text-accent" />
-              {study.spaceType}
+              {spaceType}
             </span>
             {study.location && (
               <span className="inline-flex items-center gap-1">
@@ -86,10 +94,10 @@ function ProjectDetailPage() {
                 {study.location}
               </span>
             )}
-            {study.areaSqft > 0 && (
+            {areaSqft > 0 && (
               <span className="inline-flex items-center gap-1">
                 <Maximize2 className="size-3 text-accent" />
-                {study.areaSqft.toLocaleString()} sq ft
+                {areaSqft.toLocaleString()} sq ft
               </span>
             )}
             {study.year && (
@@ -109,7 +117,7 @@ function ProjectDetailPage() {
 
         <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl border border-border bg-stone">
           <DriveImage
-            src={study.heroImage}
+            src={heroImage}
             alt={study.title}
             priority
             className="size-full object-cover"
@@ -122,10 +130,10 @@ function ProjectDetailPage() {
         )}
 
         <div className="grid gap-6 md:grid-cols-3 border-t border-border pt-8">
-          {study.clientBrief && (
+          {clientBrief && (
             <div className="space-y-2">
               <h2 className="text-xs font-mono uppercase tracking-wider text-accent">Client Brief</h2>
-              <p className="text-sm text-muted-foreground leading-relaxed">{study.clientBrief}</p>
+              <p className="text-sm text-muted-foreground leading-relaxed">{clientBrief}</p>
             </div>
           )}
           {study.concept && (

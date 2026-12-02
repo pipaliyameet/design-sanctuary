@@ -31,6 +31,7 @@ export const Route = createFileRoute("/contact")({
       description:
         "Visit our studios in Jetpur (HQ) and Rajkot, or schedule an on-site consultation in Ahmedabad. 12+ years of turnkey interior architecture.",
       path: "/contact",
+      image: "https://lh3.googleusercontent.com/d/13MLCbdqy_mWAY2Rg1EYFWOh9iO38Wvwu",
     }),
 });
 

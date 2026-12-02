@@ -41,15 +41,28 @@ import { mediaService } from "@/services/media.service";
 import { buildSeoHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/gallery")({
+  loader: async () => {
+    try {
+      return await getPublicGalleryPhotos({ page: 1, limit: 1 });
+    } catch {
+      return null;
+    }
+  },
   component: GalleryPage,
-  head: () =>
-    buildSeoHead({
+  head: ({ loaderData }) => {
+    const first = loaderData?.photos?.[0];
+    return buildSeoHead({
       title: "Architectural Photo Vault & Media Gallery | Right Angle Design Studio",
       ogTitle: "Architectural Photo Vault & Media Gallery | Right Angle Design Studio",
       description:
         "Explore high-resolution architectural interior photographs from our archive: living salons, master retreats, fluted stone foyers, and bespoke joinery.",
       path: "/gallery",
-    }),
+      image:
+        first?.thumbnailUrl ||
+        first?.url ||
+        "https://lh3.googleusercontent.com/d/1Du9bv87hjZ8ySVHnckG5lSL1xQjvxogE",
+    });
+  },
 });
 
 type LayoutMode = "masonry" | "grid" | "cinematic";
