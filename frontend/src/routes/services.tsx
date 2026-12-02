@@ -92,7 +92,7 @@ const DEFAULT_SERVICES: ServiceItem[] = [
     image: GOOGLE_DRIVE_PHOTOS[2]?.url || "https://lh3.googleusercontent.com/d/1YXSBTgbi5JUhDBtEQzQALMB_e3PAGd8r",
     deliverables: [
       "End-to-end single-source execution & site custody",
-      "Frozen Bill of Quantities (BOQ) with milestone guarantees",
+      "Frozen Bill of Quantities (BOQ) with transparent stage milestones",
       "Master carpentry, masonry, finishes & MEP execution",
       "White-glove styling, quality QA, and defect-free handover",
     ],
@@ -103,12 +103,21 @@ const DEFAULT_SERVICES: ServiceItem[] = [
 
 function ServicesPage() {
   useCmsLiveSync();
-  const { data: serverServices } = useQuery({
+  const {
+    data: serverServices,
+    isLoading: isServicesLoading,
+    isError: isServicesError,
+    refetch: refetchServices,
+  } = useQuery({
     queryKey: ["public-services"],
-    queryFn: listServices,
+    queryFn: async () => {
+      const res: any = await publicService.listServices();
+      return (res?.data || res || []) as ServiceItem[];
+    },
     staleTime: 0,
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
+    retry: 1,
   });
 
   const { data: settingsData } = useQuery({
@@ -120,7 +129,7 @@ function ServicesPage() {
   });
 
   const settings = (settingsData as any)?.data || settingsData || {};
-  const services = serverServices && serverServices.length > 0 ? serverServices : DEFAULT_SERVICES;
+  const services = Array.isArray(serverServices) ? serverServices : [];
 
   return (
     <PublicShell>
@@ -203,7 +212,39 @@ function ServicesPage() {
 
       {/* Services Catalogue with Adaptive Photo Sizing */}
       <div id="services-catalog" className="mx-auto max-w-[1720px] px-5 sm:px-8 lg:px-12 xl:px-16 py-12 space-y-14">
-        {services.map((service, idx) => {
+        {isServicesError ? (
+          <div className="rounded border border-destructive/30 bg-destructive/5 py-16 text-center px-6">
+            <p className="font-display text-xl text-foreground font-light">Unable to load studio services.</p>
+            <p className="mt-2 text-xs text-muted-foreground">Please check your connection and try again.</p>
+            <button
+              type="button"
+              onClick={() => refetchServices()}
+              className="mt-5 rounded border border-foreground/30 px-5 py-2 text-xs uppercase tracking-widest text-foreground hover:bg-foreground hover:text-background transition-colors cursor-pointer"
+            >
+              Retry
+            </button>
+          </div>
+        ) : isServicesLoading ? (
+          <div className="space-y-10" aria-label="Loading services">
+            {[0, 1].map((i) => (
+              <div key={i} className="grid gap-10 lg:grid-cols-12 items-center">
+                <div className="lg:col-span-7 aspect-[16/10] rounded bg-muted/40 animate-pulse" />
+                <div className="lg:col-span-5 space-y-3">
+                  <div className="h-6 w-2/3 rounded bg-muted/40 animate-pulse" />
+                  <div className="h-20 w-full rounded bg-muted/30 animate-pulse" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : services.length === 0 ? (
+          <div className="rounded border border-dashed border-border py-16 text-center bg-card/30 px-6">
+            <p className="font-display text-xl text-foreground font-light">No studio services are currently published.</p>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Please check back shortly or contact our studio team directly.
+            </p>
+          </div>
+        ) : (
+        services.map((service, idx) => {
           const isEven = idx % 2 === 0;
           const anchor =
             service.link?.replace(/^#|^\/services#/, "") ||
@@ -222,6 +263,9 @@ function ServicesPage() {
                 <div className={isEven ? "lg:col-span-7" : "lg:col-span-7 lg:order-2"}>
                   <div className="aspect-[16/10] w-full overflow-hidden bg-stone group rounded border border-border/60 shadow-sm">
                     <DriveImage
+                      priority={idx === 0}
+                      targetWidth={1000}
+                      sizes="(max-width: 1024px) 94vw, 56vw"
                       src={service.image}
                       alt={service.title}
                       className="size-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
@@ -287,7 +331,7 @@ function ServicesPage() {
               </div>
             </div>
           );
-        })}
+        }))}
       </div>
 
       {/* Philosophy Callout */}

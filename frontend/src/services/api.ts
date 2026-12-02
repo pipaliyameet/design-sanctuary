@@ -92,10 +92,26 @@ class ApiClient {
         }
       }
       const errorMsg = json.message || `Request failed with status ${response.status}`;
-      const err = new Error(errorMsg) as Error & { code?: string; details?: any; status: number };
+      const err = new Error(errorMsg) as Error & {
+        code?: string;
+        details?: any;
+        status: number;
+        retryAfterSeconds?: number;
+        lockedUntil?: string;
+      };
       err.code = json.code;
       err.details = json.details;
       err.status = response.status;
+      const retryHeader = response.headers.get("Retry-After");
+      err.retryAfterSeconds =
+        typeof (json as any).retryAfterSeconds === "number"
+          ? (json as any).retryAfterSeconds
+          : retryHeader
+            ? parseInt(retryHeader, 10) || undefined
+            : undefined;
+      if (typeof (json as any).lockedUntil === "string") {
+        err.lockedUntil = (json as any).lockedUntil;
+      }
       throw err;
     }
 

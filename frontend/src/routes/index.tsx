@@ -255,6 +255,12 @@ export function HomePage() {
 
   // 5. Step-by-Step Turnkey Process
   const processStepsList: ProcessStepHomeItem[] = useMemo(() => {
+    if (Array.isArray((data as any)?.processStepsList) && (data as any).processStepsList.length > 0) {
+      return (data as any).processStepsList;
+    }
+    if (Array.isArray((data as any)?.settings?.processStepsList) && (data as any).settings.processStepsList.length > 0) {
+      return (data as any).settings.processStepsList;
+    }
     if ((data as any)?.processSteps && (data as any).processSteps.length > 0) {
       return (data as any).processSteps.map((p: any, idx: number) => ({
         step: p.number || p.step || `0${idx + 1}`,
@@ -262,9 +268,7 @@ export function HomePage() {
         desc: p.description || p.desc || "",
       }));
     }
-    return (data as any)?.settings?.processStepsList && (data as any).settings.processStepsList.length > 0
-      ? (data as any).settings.processStepsList
-      : DEFAULT_PROCESS_STEPS;
+    return DEFAULT_PROCESS_STEPS;
   }, [data]);
 
   // 6. Trending Articles / Journal

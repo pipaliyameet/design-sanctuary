@@ -396,32 +396,16 @@ function GalleryPage() {
             </div>
           ) : (
             <>
-          {isPhotosLoading && paginated.items.length > 0 && (
-            <div
-              className="absolute inset-x-0 top-24 z-10 flex items-center justify-center"
-              aria-live="polite"
-              aria-label="Loading gallery"
-            >
-              <Loader2 className="size-9 animate-spin text-accent" />
-            </div>
-          )}
-
           {paginated.items.length > 0 ? (
-            <div
-              className={cn(
-                "transition-opacity duration-1000 ease-out",
-                isPhotosLoading
-                  ? "opacity-0 pointer-events-none select-none"
-                  : "opacity-100",
-              )}
-            >
+            <div className={cn("transition-opacity duration-300 ease-out", isGalleryFetching && "opacity-75")}>
               {/* Masonry / Grid Modes */}
             {layout === "masonry" && (
               <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-6 space-y-6">
-                {paginated.items.map((photo) => (
+                {paginated.items.map((photo, idx) => (
                   <PhotoCardItem
                     key={photo.id}
                     photo={photo}
+                    index={idx}
                     onStatusChange={(s) => handlePhotoStatus(photo.id, s)}
                     onOpenLightbox={() => setLightboxPhoto(photo)}
                   />
@@ -431,10 +415,11 @@ function GalleryPage() {
 
             {layout === "grid" && (
               <div className="grid gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-                {paginated.items.map((photo) => (
+                {paginated.items.map((photo, idx) => (
                   <PhotoCardItem
                     key={photo.id}
                     photo={photo}
+                    index={idx}
                     aspectRatio="aspect-[4/3]"
                     onStatusChange={(s) => handlePhotoStatus(photo.id, s)}
                     onOpenLightbox={() => setLightboxPhoto(photo)}
@@ -445,10 +430,11 @@ function GalleryPage() {
 
             {layout === "cinematic" && (
               <div className="grid gap-8 md:grid-cols-2">
-                {paginated.items.map((photo) => (
+                {paginated.items.map((photo, idx) => (
                   <PhotoCardItem
                     key={photo.id}
                     photo={photo}
+                    index={idx}
                     aspectRatio="aspect-[16/10]"
                     isCinematic
                     onStatusChange={(s) => handlePhotoStatus(photo.id, s)}
@@ -779,17 +765,20 @@ function GalleryPage() {
 
 function PhotoCardItem({
   photo,
+  index = 0,
   aspectRatio,
   isCinematic = false,
   onStatusChange,
   onOpenLightbox,
 }: {
   photo: GoogleDrivePhoto;
+  index?: number;
   aspectRatio?: string;
   isCinematic?: boolean;
   onStatusChange?: (status: "loading" | "loaded" | "error") => void;
   onOpenLightbox: () => void;
 }) {
+  const isAboveFold = index < 4;
   return (
     <div className="group relative rounded border border-border/80 bg-card overflow-hidden transition-all duration-300 hover:border-accent/80 hover:shadow-xl break-inside-avoid mb-6">
       {/* Image Preview with Natural or Explicit Box Sizing */}
@@ -804,10 +793,17 @@ function PhotoCardItem({
           <DriveVideoThumbnail media={photo} />
         ) : (
           <DriveImage
-            eager
-            src={photo.url || photo.thumbnailUrl}
+            priority={isAboveFold}
+            eager={isAboveFold}
+            targetWidth={isCinematic ? 1200 : 800}
+            sizes={
+              isCinematic
+                ? "(max-width: 768px) 94vw, 48vw"
+                : "(max-width: 640px) 94vw, (max-width: 1024px) 46vw, 24vw"
+            }
+            src={photo.thumbnailUrl || photo.url}
             driveId={photo.id}
-            fallbackUrls={[photo.thumbnailUrl, photo.driveViewUrl]}
+            fallbackUrls={[photo.url, photo.driveViewUrl]}
             alt={photo.title}
             onStatusChange={onStatusChange}
             className={cn(

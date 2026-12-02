@@ -77,7 +77,7 @@ const enquirySchema = z.object({
 
 export async function getHomeData(req: Request, res: Response, next: NextFunction) {
   try {
-    res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
+    res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
 
     const cached = getCached<any>("home_data");
     if (cached) {
@@ -267,6 +267,7 @@ export async function getHomeData(req: Request, res: Response, next: NextFunctio
       designIdeas: settingsMap.designIdeas || undefined,
       deliveredHomes: Array.isArray(settingsMap.deliveredHomes) && settingsMap.deliveredHomes.length > 0 ? settingsMap.deliveredHomes : undefined,
       guarantees: Array.isArray(settingsMap.guarantees) && settingsMap.guarantees.length > 0 ? settingsMap.guarantees : undefined,
+      processStepsList: Array.isArray(settingsMap.processStepsList) && settingsMap.processStepsList.length > 0 ? settingsMap.processStepsList : undefined,
       articles: Array.isArray(settingsMap.articles) && settingsMap.articles.length > 0 ? settingsMap.articles : undefined,
       showServices: settingsMap.showServices !== false,
       showProcess: settingsMap.showProcess !== false,
@@ -293,7 +294,7 @@ export async function getHomeData(req: Request, res: Response, next: NextFunctio
 
 export async function getSiteSettings(req: Request, res: Response, next: NextFunction) {
   try {
-    res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
+    res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
 
     const cached = getCached<any>("site_settings");
     if (cached) {
@@ -391,7 +392,7 @@ export async function getCaseStudy(req: Request, res: Response, next: NextFuncti
 
 export async function listServices(req: Request, res: Response, next: NextFunction) {
   try {
-    res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
+    res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
 
     const cacheKey = "services_list";
     const cached = getCached<any>(cacheKey);
@@ -755,11 +756,10 @@ export async function listPublicMedia(req: Request, res: Response, next: NextFun
         mediaType: isVid ? "video" : m.mediaType || "image",
         mimeType: m.mimeType || (isVid ? "video/mp4" : "image/jpeg"),
         streamUrl: isVid && cleanDriveId ? `/api/media/stream-video/${cleanDriveId}` : undefined,
-        url: m.driveUrl || (cleanDriveId ? `https://lh3.googleusercontent.com/d/${cleanDriveId}` : ""),
+        url: m.driveUrl || (cleanDriveId ? `https://lh3.googleusercontent.com/d/${cleanDriveId}=w1200-rw` : ""),
         thumbnailUrl:
           m.thumbnailUrl ||
-          m.driveUrl ||
-          (cleanDriveId ? `https://drive.google.com/thumbnail?id=${cleanDriveId}&sz=w800` : ""),
+          (cleanDriveId ? `https://lh3.googleusercontent.com/d/${cleanDriveId}=w800-rw` : m.driveUrl || ""),
         title: m.title || m.caption || m.fileName || `Architectural Work #${idx + 1}`,
         caption: m.alt || m.caption || "",
         category: m.category || (isVid ? "Videos" : "Living & Salon"),

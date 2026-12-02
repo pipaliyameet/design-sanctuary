@@ -77,6 +77,45 @@ function AuthPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [lockoutUntilMs, setLockoutUntilMs] = useState<number | null>(() => {
+    if (typeof window === "undefined") return null;
+    const raw = sessionStorage.getItem("rads_login_lock_until");
+    const parsed = raw ? parseInt(raw, 10) : 0;
+    return parsed > Date.now() ? parsed : null;
+  });
+  const [remainingSeconds, setRemainingSeconds] = useState<number>(() => {
+    if (typeof window === "undefined") return 0;
+    const raw = sessionStorage.getItem("rads_login_lock_until");
+    const parsed = raw ? parseInt(raw, 10) : 0;
+    return parsed > Date.now() ? Math.ceil((parsed - Date.now()) / 1000) : 0;
+  });
+
+  useEffect(() => {
+    if (!lockoutUntilMs) {
+      setRemainingSeconds(0);
+      return;
+    }
+    const tick = () => {
+      const diff = lockoutUntilMs - Date.now();
+      if (diff <= 0) {
+        setLockoutUntilMs(null);
+        setRemainingSeconds(0);
+        try {
+          sessionStorage.removeItem("rads_login_lock_until");
+        } catch {}
+        return;
+      }
+      setRemainingSeconds(Math.ceil(diff / 1000));
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [lockoutUntilMs]);
+
+  const isLockedOut = Boolean(lockoutUntilMs && remainingSeconds > 0);
+  const formattedCountdown = `${String(Math.floor(remainingSeconds / 60)).padStart(2, "0")}:${String(
+    remainingSeconds % 60,
+  ).padStart(2, "0")}`;
 
   function getSafeDestination(userObj?: any): string {
     const raw = search.redirect;
@@ -315,6 +354,7 @@ function AuthPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (isLockedOut) return;
     setErrorMessage(null);
     setBusy(true);
 
@@ -327,16 +367,30 @@ function AuthPage() {
       });
 
       if (!res.success) {
-        throw new Error("Incorrect email address or password. Please try again.");
+        throw new Error("Invalid email address or password.");
       }
 
+      setLockoutUntilMs(null);
+      try {
+        sessionStorage.removeItem("rads_login_lock_until");
+      } catch {}
       await queryClient.invalidateQueries({ queryKey: ["session"] });
       goToDestination(res.user);
     } catch (err: any) {
+      if (err?.status === 429 || err?.code === "ACCOUNT_LOCKED") {
+        const until =
+          err?.lockedUntil && !Number.isNaN(Date.parse(err.lockedUntil))
+            ? Date.parse(err.lockedUntil)
+            : Date.now() + (err?.retryAfterSeconds || 900) * 1000;
+        setLockoutUntilMs(until);
+        try {
+          sessionStorage.setItem("rads_login_lock_until", String(until));
+        } catch {}
+      }
       const message =
         err?.message ||
         err?.response?.data?.message ||
-        "Incorrect email address or password. Please verify your credentials.";
+        "Invalid email address or password.";
       setErrorMessage(message);
     } finally {
       setBusy(false);
@@ -451,8 +505,22 @@ function AuthPage() {
                   </div>
                 </div>
 
+                {/* Lockout Countdown Alert */}
+                {isLockedOut && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2.5 p-3 text-sm rounded border border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+                  >
+                    <Lock className="size-4 shrink-0 mt-0.5" />
+                    <div className="flex-1 font-medium leading-relaxed">
+                      Too many failed login attempts. Try again in{" "}
+                      <span className="font-mono font-bold">{formattedCountdown}</span>.
+                    </div>
+                  </div>
+                )}
+
                 {/* Error Alert */}
-                {errorMessage && (
+                {errorMessage && !isLockedOut && (
                   <div
                     role="alert"
                     className="flex items-start gap-2.5 p-3 text-sm rounded border border-destructive/40 bg-destructive/10 text-destructive animate-in fade-in duration-200"
@@ -465,10 +533,12 @@ function AuthPage() {
                 {/* Submit Button */}
                 <Button
                   type="submit"
-                  disabled={busy}
-                  className="w-full h-11 text-xs tracking-[0.08em] uppercase cursor-pointer bg-primary text-primary-foreground hover:bg-accent hover:text-accent-foreground transition-all duration-300 font-semibold shadow-md flex items-center justify-center gap-2 mt-4"
+                  disabled={busy || isLockedOut}
+                  className="w-full h-11 text-xs tracking-[0.08em] uppercase cursor-pointer bg-primary text-primary-foreground hover:bg-accent hover:text-accent-foreground transition-all duration-300 font-semibold shadow-md flex items-center justify-center gap-2 mt-4 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {busy ? (
+                  {isLockedOut ? (
+                    `Locked (${formattedCountdown})`
+                  ) : busy ? (
                     "Authenticating…"
                   ) : (
                     <>

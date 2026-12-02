@@ -24,11 +24,113 @@ const signupSchema = z.object({
   role: z.enum(["admin", "designer", "project_manager", "accounts", "client"]).default("admin"),
 });
 
+const MAX_FAILED_LOGIN_ATTEMPTS = 5;
+const IP_BURST_MAX_ATTEMPTS = 15;
+const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes
+
+interface LoginAttemptDoc {
+  _id?: any;
+  key: string;
+  attempts: number;
+  lockedUntil: Date | null;
+  expiresAt: Date;
+  updatedAt: Date;
+}
+
+function getClientIp(req: Request): string {
+  const forwarded = req.headers["x-forwarded-for"];
+  const raw = Array.isArray(forwarded)
+    ? forwarded[0]
+    : typeof forwarded === "string"
+      ? forwarded.split(",")[0]
+      : undefined;
+  return (raw || req.ip || "unknown").trim();
+}
+
+async function checkLoginLockout(
+  attemptsCol: ReturnType<typeof getCollection<LoginAttemptDoc>> extends Promise<infer C> ? C : any,
+  keys: string[],
+): Promise<{ locked: boolean; retryAfterSeconds: number; lockedUntil: Date | null }> {
+  const now = new Date();
+  const docs = await attemptsCol.find({ key: { $in: keys } }).toArray();
+  let maxLockedUntil: Date | null = null;
+
+  for (const doc of docs) {
+    if (doc.lockedUntil && new Date(doc.lockedUntil).getTime() > now.getTime()) {
+      const lu = new Date(doc.lockedUntil);
+      if (!maxLockedUntil || lu.getTime() > maxLockedUntil.getTime()) {
+        maxLockedUntil = lu;
+      }
+    } else if (doc.lockedUntil && new Date(doc.lockedUntil).getTime() <= now.getTime()) {
+      // Lockout expired — reset automatically
+      await attemptsCol.deleteOne({ key: doc.key }).catch(() => {});
+    }
+  }
+
+  if (maxLockedUntil) {
+    const retryAfterSeconds = Math.max(1, Math.ceil((maxLockedUntil.getTime() - now.getTime()) / 1000));
+    return { locked: true, retryAfterSeconds, lockedUntil: maxLockedUntil };
+  }
+  return { locked: false, retryAfterSeconds: 0, lockedUntil: null };
+}
+
+async function recordFailedAttempt(
+  attemptsCol: any,
+  key: string,
+  maxAttempts: number,
+): Promise<{ locked: boolean; retryAfterSeconds: number; lockedUntil: Date | null; attempts: number }> {
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + LOCKOUT_DURATION_MS);
+
+  // Atomically increment attempt counter
+  const updated = await attemptsCol.findOneAndUpdate(
+    { key },
+    {
+      $inc: { attempts: 1 },
+      $set: { updatedAt: now, expiresAt },
+      $setOnInsert: { lockedUntil: null },
+    },
+    { upsert: true, returnDocument: "after" },
+  );
+
+  const doc = updated || (await attemptsCol.findOne({ key }));
+  const count = doc?.attempts || 1;
+
+  if (count >= maxAttempts) {
+    const lockedUntil = new Date(now.getTime() + LOCKOUT_DURATION_MS);
+    await attemptsCol.updateOne(
+      { key },
+      { $set: { lockedUntil, expiresAt: lockedUntil, updatedAt: now } },
+    );
+    const retryAfterSeconds = Math.ceil(LOCKOUT_DURATION_MS / 1000);
+    return { locked: true, retryAfterSeconds, lockedUntil, attempts: count };
+  }
+
+  return { locked: false, retryAfterSeconds: 0, lockedUntil: null, attempts: count };
+}
+
 export async function login(req: Request, res: Response, next: NextFunction) {
   try {
     const { email, password } = loginSchema.parse(req.body);
     const usersCol = await getCollection<UserDoc>("users");
+    const attemptsCol = await getCollection<LoginAttemptDoc>("loginAttempts");
     const emailNorm = email.toLowerCase().trim();
+    const clientIp = getClientIp(req);
+    const accountKey = `acct:${emailNorm}`;
+    const ipKey = `ip:${clientIp}`;
+
+    // 1. Check persistent lockout before verifying password
+    const lockState = await checkLoginLockout(attemptsCol, [accountKey, ipKey]);
+    if (lockState.locked && lockState.lockedUntil) {
+      res.setHeader("Retry-After", String(lockState.retryAfterSeconds));
+      return res.status(429).json({
+        success: false,
+        message: "Too many failed login attempts. Login is temporarily locked for 15 minutes.",
+        code: "ACCOUNT_LOCKED",
+        retryAfterSeconds: lockState.retryAfterSeconds,
+        lockedUntil: lockState.lockedUntil.toISOString(),
+      });
+    }
 
     const isOwnerEmail =
       emailNorm === "rightangle011@gmail.com" ||
@@ -36,7 +138,7 @@ export async function login(req: Request, res: Response, next: NextFunction) {
       emailNorm === "owner@rightangle.design";
 
     let user = await usersCol.findOne({ email: emailNorm });
-    
+
     // Seed default admin account on demand if database is fresh and owner logs in for first time
     if (!user && isOwnerEmail) {
       const passwordHash = await hashPassword(password);
@@ -58,24 +160,50 @@ export async function login(req: Request, res: Response, next: NextFunction) {
       user = await usersCol.findOne({ _id: insertRes.insertedId });
     }
 
-    if (!user) {
-      return sendError(
-        res,
-        "No account found with this email address. Please check your email or sign up.",
-        401,
-        "USER_NOT_FOUND"
-      );
-    }
-
-    if (user.isActive === false) {
-      return sendError(res, "This account is inactive. Please contact studio support.", 403, "ACCOUNT_INACTIVE");
+    if (!user || user.isActive === false) {
+      const [acctFail, ipFail] = await Promise.all([
+        recordFailedAttempt(attemptsCol, accountKey, MAX_FAILED_LOGIN_ATTEMPTS),
+        recordFailedAttempt(attemptsCol, ipKey, IP_BURST_MAX_ATTEMPTS),
+      ]);
+      if (acctFail.locked || ipFail.locked) {
+        const lu = acctFail.lockedUntil || ipFail.lockedUntil!;
+        const retrySec = Math.max(acctFail.retryAfterSeconds, ipFail.retryAfterSeconds);
+        res.setHeader("Retry-After", String(retrySec));
+        return res.status(429).json({
+          success: false,
+          message: "Too many failed login attempts. Login is temporarily locked for 15 minutes.",
+          code: "ACCOUNT_LOCKED",
+          retryAfterSeconds: retrySec,
+          lockedUntil: lu.toISOString(),
+        });
+      }
+      return sendError(res, "Invalid email address or password.", 401, "INVALID_CREDENTIALS");
     }
 
     const isValid = await verifyPassword(password, user.passwordHash);
 
     if (!isValid) {
-      return sendError(res, "Incorrect password. Please verify your password and try again.", 401, "INVALID_CREDENTIALS");
+      const [acctFail, ipFail] = await Promise.all([
+        recordFailedAttempt(attemptsCol, accountKey, MAX_FAILED_LOGIN_ATTEMPTS),
+        recordFailedAttempt(attemptsCol, ipKey, IP_BURST_MAX_ATTEMPTS),
+      ]);
+      if (acctFail.locked || ipFail.locked) {
+        const lu = acctFail.lockedUntil || ipFail.lockedUntil!;
+        const retrySec = Math.max(acctFail.retryAfterSeconds, ipFail.retryAfterSeconds);
+        res.setHeader("Retry-After", String(retrySec));
+        return res.status(429).json({
+          success: false,
+          message: "Too many failed login attempts. Login is temporarily locked for 15 minutes.",
+          code: "ACCOUNT_LOCKED",
+          retryAfterSeconds: retrySec,
+          lockedUntil: lu.toISOString(),
+        });
+      }
+      return sendError(res, "Invalid email address or password.", 401, "INVALID_CREDENTIALS");
     }
+
+    // Successful authentication — reset failed attempts
+    await attemptsCol.deleteMany({ key: { $in: [accountKey, ipKey] } }).catch(() => {});
 
     const loginNow = new Date();
     await usersCol.updateOne(

@@ -34,6 +34,7 @@ export interface DriveImageProps extends React.ImgHTMLAttributes<HTMLImageElemen
   autoAspect?: boolean;
   priority?: boolean;
   eager?: boolean;
+  targetWidth?: number;
   maxRetries?: number;
 }
 
@@ -48,6 +49,7 @@ export function DriveImage({
   autoAspect = false,
   priority = false,
   eager = false,
+  targetWidth = 1200,
   maxRetries = 2,
   onOpenZoom,
   onStatusChange,
@@ -55,8 +57,8 @@ export function DriveImage({
   ...props
 }: DriveImageProps) {
   const candidateUrls = useMemo(
-    () => buildDriveCandidateUrls(src, driveId, fallbackUrls),
-    [src, driveId, fallbackUrls],
+    () => buildDriveCandidateUrls(src, driveId, fallbackUrls, targetWidth),
+    [src, driveId, fallbackUrls, targetWidth],
   );
 
   const extractedId = useMemo(
@@ -295,7 +297,7 @@ export function DriveImage({
           onLoad={handleLoad}
           onError={handleError}
           className={cn(
-            "transition-opacity duration-700 ease-out select-none",
+            "transition-opacity duration-300 ease-out select-none",
             priority || status === "loaded" ? "opacity-100" : "opacity-0",
             className,
           )}
