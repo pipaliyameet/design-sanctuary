@@ -64,7 +64,7 @@ const FAQS = [
 
 export function ContactPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
-  const { phone, telHref, whatsappNumber } = useSiteContact();
+  const { phone, telHref, whatsappNumber, whatsappFormatted } = useSiteContact();
 
   // Exact prefilled WhatsApp message:
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
@@ -267,7 +267,7 @@ export function ContactPage() {
                       Direct WhatsApp
                     </p>
                     <p className="text-lg sm:text-xl font-bold font-mono text-foreground">
-                      {STUDIO_DETAILS.whatsappFormatted}
+                      {whatsappFormatted}
                     </p>
                   </div>
                 </div>
