@@ -20,27 +20,19 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { buildSeoHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/contact")({
   component: ContactPage,
-  head: () => ({
-    meta: [
-      { title: "Find a Studio & Book a Consultation | Right Angle Design Studio" },
-      {
-        name: "description",
-        content:
-          "Connect with Right Angle Design Studio, led by Ravi Pipaliya. Studios in Jetpur and Rajkot, and on-site consultations across Ahmedabad and Gujarat.",
-      },
-      { property: "og:title", content: "Find a Studio — Right Angle Design Studio" },
-      {
-        property: "og:description",
-        content:
-          "Visit our studios in Jetpur (HQ) and Rajkot, or schedule an on-site consultation in Ahmedabad. 12+ years of turnkey interior architecture.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
+  head: () =>
+    buildSeoHead({
+      title: "Find a Studio & Book a Consultation | Right Angle Design Studio",
+      ogTitle: "Find a Studio — Right Angle Design Studio",
+      description:
+        "Visit our studios in Jetpur (HQ) and Rajkot, or schedule an on-site consultation in Ahmedabad. 12+ years of turnkey interior architecture.",
+      path: "/contact",
+      image: "https://lh3.googleusercontent.com/d/1na76oRTRYbsSISYVlFH29xd39AnKVgyL",
+    }),
 });
 
 const FAQS = [

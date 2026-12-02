@@ -102,22 +102,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { name: "referrer", content: "no-referrer" },
-      { title: "Right Angle Design Studio — Interior Architecture & Design" },
-      {
-        name: "description",
-        content:
-          "Right Angle Design Studio crafts bespoke residential, commercial and turnkey interiors across India detailed around daylight, stone and quiet craft.",
-      },
       { name: "author", content: "Right Angle Design Studio" },
-      { property: "og:title", content: "Right Angle Design Studio — Interior Architecture" },
-      {
-        property: "og:description",
-        content: "Spaces shaped by light, material and everyday life.",
-      },
-      { property: "og:type", content: "website" },
-      { property: "og:image", content: "https://right-angle-design-studio.vercel.app/brand-assets/logo-horizontal-dark-2400x600.png" },
+      { property: "og:site_name", content: "Right Angle Design Studio" },
+      { property: "og:locale", content: "en_IN" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:image", content: "https://right-angle-design-studio.vercel.app/brand-assets/logo-horizontal-dark-2400x600.png" },
     ],
     links: [
       {

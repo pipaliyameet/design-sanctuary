@@ -8,26 +8,26 @@ import { DriveImage } from "@/components/site/DriveImage";
 import { listServices, type ServiceItem } from "@/lib/public.functions";
 import { publicService } from "@/services/public.service";
 import { useCmsLiveSync } from "@/lib/cms-live-sync";
+import { buildSeoHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/services")({
+  loader: async () => {
+    try {
+      return await listServices();
+    } catch {
+      return [];
+    }
+  },
   component: ServicesPage,
-  head: () => ({
-    meta: [
-      { title: "Interior Design Services & Turnkey Execution | Right Angle Design Studio" },
-      {
-        name: "description",
-        content:
-          "Comprehensive interior design disciplines by Right Angle Design Studio: architecture & interior design, landscape design, project consultancy, and turnkey projects.",
-      },
-      { property: "og:title", content: "Studio Services — Right Angle Design Studio" },
-      {
-        property: "og:description",
-        content: "Architecture & interior design, landscape design, project consultancy, and turnkey projects.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
+  head: ({ loaderData }) =>
+    buildSeoHead({
+      title: "Interior Design Services & Turnkey Execution | Right Angle Design Studio",
+      ogTitle: "Studio Services — Right Angle Design Studio",
+      description:
+        "Comprehensive interior design disciplines by Right Angle Design Studio: architecture & interior design, landscape design, project consultancy, and turnkey projects.",
+      path: "/services",
+      image: loaderData?.[0]?.image || "https://lh3.googleusercontent.com/d/18ZSfvj53ZvlAwj7l6-7la5FHHXcbadWg",
+    }),
 });
 
 const DEFAULT_SERVICES: ServiceItem[] = [

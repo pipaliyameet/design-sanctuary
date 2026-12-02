@@ -18,6 +18,7 @@ import { Route as GalleryRouteImport } from './routes/gallery'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ServicesRouteImport } from './routes/services'
+import { Route as ProjectsSlugRouteImport } from './routes/projects.$slug'
 import { Route as AuthenticatedPortalIndexRouteImport } from './routes/_authenticated/portal/index'
 import { Route as AuthenticatedPortalIdRouteImport } from './routes/_authenticated/portal/$id'
 import { Route as AuthenticatedStudioIndexRouteImport } from './routes/_authenticated/studio/index'
@@ -84,6 +85,11 @@ const ProfileRoute = ProfileRouteImport.update({
 const ServicesRoute = ServicesRouteImport.update({
   id: '/services',
   path: '/services',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProjectsSlugRoute = ProjectsSlugRouteImport.update({
+  id: '/projects/$slug',
+  path: '/projects/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedPortalIndexRoute =
@@ -233,6 +239,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/profile': typeof ProfileRoute
   '/services': typeof ServicesRoute
+  '/projects/$slug': typeof ProjectsSlugRoute
   '/portal/$id': typeof AuthenticatedPortalIdRoute
   '/studio/approvals': typeof AuthenticatedStudioApprovalsRoute
   '/studio/weekly': typeof AuthenticatedStudioWeeklyRoute
@@ -266,6 +273,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/profile': typeof ProfileRoute
   '/services': typeof ServicesRoute
+  '/projects/$slug': typeof ProjectsSlugRoute
   '/portal/$id': typeof AuthenticatedPortalIdRoute
   '/studio/approvals': typeof AuthenticatedStudioApprovalsRoute
   '/studio/weekly': typeof AuthenticatedStudioWeeklyRoute
@@ -301,6 +309,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/profile': typeof ProfileRoute
   '/services': typeof ServicesRoute
+  '/projects/$slug': typeof ProjectsSlugRoute
   '/_authenticated/portal/$id': typeof AuthenticatedPortalIdRoute
   '/_authenticated/studio/approvals': typeof AuthenticatedStudioApprovalsRoute
   '/_authenticated/studio/weekly': typeof AuthenticatedStudioWeeklyRoute
@@ -336,6 +345,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/profile'
     | '/services'
+    | '/projects/$slug'
     | '/portal/$id'
     | '/studio/approvals'
     | '/studio/weekly'
@@ -369,6 +379,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/profile'
     | '/services'
+    | '/projects/$slug'
     | '/portal/$id'
     | '/studio/approvals'
     | '/studio/weekly'
@@ -403,6 +414,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/profile'
     | '/services'
+    | '/projects/$slug'
     | '/_authenticated/portal/$id'
     | '/_authenticated/studio/approvals'
     | '/_authenticated/studio/weekly'
@@ -438,6 +450,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ProfileRoute: typeof ProfileRoute
   ServicesRoute: typeof ServicesRoute
+  ProjectsSlugRoute: typeof ProjectsSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -503,6 +516,13 @@ declare module '@tanstack/react-router' {
       path: '/services'
       fullPath: '/services'
       preLoaderRoute: typeof ServicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/projects/$slug': {
+      id: '/projects/$slug'
+      path: '/projects/$slug'
+      fullPath: '/projects/$slug'
+      preLoaderRoute: typeof ProjectsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/portal/': {
@@ -739,6 +759,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ProfileRoute: ProfileRoute,
   ServicesRoute: ServicesRoute,
+  ProjectsSlugRoute: ProjectsSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -53,6 +53,7 @@ import {
 import { PublicShell } from "@/components/site/PublicShell";
 import { DriveImage } from "@/components/site/DriveImage";
 import { cn } from "@/lib/utils";
+import { buildSeoHead } from "@/lib/seo";
 
 const PhotoLightboxModal = lazy(() =>
   import("@/components/site/PhotoLightboxModal").then((m) => ({ default: m.PhotoLightboxModal }))
@@ -83,24 +84,15 @@ export const Route = createFileRoute("/")({
     }
   },
   component: HomePage,
-  head: () => ({
-    meta: [
-      { title: "Right Angle Design Studio" },
-      {
-        name: "description",
-        content:
-          "Turnkey interior architecture studio with 12+ years of experience. Bespoke residences, penthouses, and executive spaces with 154+ quality checks and transparent execution.",
-      },
-      { property: "og:title", content: "Right Angle Design Studio — Turnkey Architecture & Interiors" },
-      {
-        property: "og:description",
-        content:
-          "End-to-end luxury interiors, modular kitchens, wardrobes, and architectural execution across Jetpur, Rajkot, Ahmedabad, and Gujarat.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
+  head: ({ loaderData }) =>
+    buildSeoHead({
+      title: "Right Angle Design Studio",
+      ogTitle: "Right Angle Design Studio | Interior Design & Architecture",
+      description:
+        "Transforming spaces through thoughtful interior design and architectural excellence. Turnkey residences, penthouses, and executive spaces across Gujarat & India.",
+      path: "/",
+      image: loaderData?.heroSlides?.[0]?.imageUrl || loaderData?.heroImage,
+    }),
 });
 
 export function HomePage() {

@@ -38,19 +38,19 @@ import { DriveImage } from "@/components/site/DriveImage";
 import { DriveVideoPlayer, DriveVideoThumbnail } from "@/components/site/VideoPlayer";
 import { FavoriteButton } from "@/components/site/FavoriteButton";
 import { mediaService } from "@/services/media.service";
+import { buildSeoHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/gallery")({
   component: GalleryPage,
-  head: () => ({
-    meta: [
-      { title: "Architectural Photo Vault & Media Gallery | Right Angle Design Studio" },
-      {
-        name: "description",
-        content:
-          "Explore high-resolution architectural interior photographs from our archive: living salons, master retreats, fluted stone foyers, and bespoke joinery.",
-      },
-    ],
-  }),
+  head: () =>
+    buildSeoHead({
+      title: "Architectural Photo Vault & Media Gallery | Right Angle Design Studio",
+      ogTitle: "Architectural Photo Vault & Media Gallery | Right Angle Design Studio",
+      description:
+        "Explore high-resolution architectural interior photographs from our archive: living salons, master retreats, fluted stone foyers, and bespoke joinery.",
+      path: "/gallery",
+      image: "https://lh3.googleusercontent.com/d/1Du9bv87hjZ8ySVHnckG5lSL1xQjvxogE",
+    }),
 });
 
 type LayoutMode = "masonry" | "grid" | "cinematic";

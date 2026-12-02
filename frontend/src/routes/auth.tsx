@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { GOOGLE_DRIVE_PHOTOS } from "@/lib/google-drive-photos";
 import { DriveImage } from "@/components/site/DriveImage";
+import { buildSeoHead } from "@/lib/seo";
 import {
   Eye,
   EyeOff,
@@ -50,20 +51,13 @@ export const Route = createFileRoute("/auth")({
     expired: (search.expired as string) || undefined,
   }),
   component: AuthPage,
-  head: () => ({
-    meta: [
-      { title: "Studio Access & Login — Right Angle Design Studio" },
-      {
-        name: "description",
-        content:
-          "Authentication portal for Right Angle Design Studio. Access project control, client portal, and design vault.",
-      },
-      { property: "og:title", content: "Studio Access & Login — Right Angle Design Studio" },
-      { property: "og:description", content: "Bespoke interior architecture command portal." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
+  head: () =>
+    buildSeoHead({
+      title: "Studio Access & Login — Right Angle Design Studio",
+      ogTitle: "Studio Access & Login — Right Angle Design Studio",
+      description: "Bespoke interior architecture command portal and client inspiration vault.",
+      path: "/auth",
+    }),
 });
 
 function AuthPage() {
