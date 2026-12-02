@@ -66,9 +66,9 @@ const ArchitecturalFilmsSection = lazy(() =>
 const homeQuery = queryOptions({
   queryKey: ["home-content"],
   queryFn: () => getHomeContent(),
-  staleTime: 1000 * 60 * 5,
-  refetchOnMount: false,
-  refetchOnWindowFocus: false,
+  staleTime: 0,
+  refetchOnMount: "always",
+  refetchOnWindowFocus: true,
   refetchInterval: false,
 });
 

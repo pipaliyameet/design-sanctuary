@@ -195,6 +195,7 @@ function CustomerHomepageControllerPage() {
   const publishMutation = useMutation({
     mutationFn: async () => {
       const payload = {
+        heroImage: heroSlides[0]?.image,
         heroSlides,
         offerings,
         designIdeas,
