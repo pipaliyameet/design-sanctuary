@@ -12,6 +12,7 @@ import {
   TestimonialDoc,
   MaterialDoc,
   MediaDoc,
+  UserDoc,
 } from "../models/types.js";
 import { sendSuccess, sendError } from "../utils/response.js";
 import { preloadDriveImages } from "../services/imageCache.service.js";
@@ -304,8 +305,12 @@ export async function getSiteSettings(req: Request, res: Response, next: NextFun
     const settingsCol = await getCollection<SiteSettingsDoc>("siteSettings");
     const settingsDocs = await settingsCol.find({}).toArray();
     const settingsMap: Record<string, any> = {};
+    let consultationPhoneUpdatedAt: Date | null = null;
     for (const doc of settingsDocs) {
       settingsMap[doc.key] = doc.value;
+      if (doc.key === "consultationPhone" && doc.updatedAt) {
+        consultationPhoneUpdatedAt = new Date(doc.updatedAt);
+      }
     }
 
     const extractStr = (val: any): string => {
@@ -313,9 +318,23 @@ export async function getSiteSettings(req: Request, res: Response, next: NextFun
       if (val && typeof val === "object" && typeof val.value === "string") return val.value.trim();
       return "";
     };
+
+    const usersCol = await getCollection<UserDoc>("users");
+    const latestStaff = await usersCol.findOne(
+      { isStaff: true, phone: { $exists: true, $ne: "" } },
+      { sort: { updatedAt: -1 }, projection: { phone: 1, updatedAt: 1 } }
+    );
+    const staffPhone = extractStr(latestStaff?.phone);
+    const staffUpdatedAt = latestStaff?.updatedAt ? new Date(latestStaff.updatedAt) : null;
+    const useStaffPhone =
+      Boolean(staffPhone) &&
+      (!consultationPhoneUpdatedAt || (staffUpdatedAt !== null && staffUpdatedAt > consultationPhoneUpdatedAt));
+
     const resolvedPhone =
+      (useStaffPhone ? staffPhone : "") ||
       extractStr(settingsMap.consultationPhone) ||
       extractStr(settingsMap.studio_profile?.phone) ||
+      staffPhone ||
       "+91 95375 86804";
     const digitsOnly = resolvedPhone.replace(/\D/g, "");
     const whatsappNumber =
