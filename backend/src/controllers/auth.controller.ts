@@ -17,7 +17,7 @@ import { env } from "../config/env.js";
 import { invalidateAuthUserCache } from "../middleware/auth.middleware.js";
 
 const loginSchema = z.object({
-  email: z.string().trim().email(),
+  email: z.string().trim().min(3, "Please enter a valid email address.").includes("@", { message: "Please enter a valid email address." }),
   password: z.string().min(1),
 });
 
