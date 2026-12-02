@@ -937,26 +937,6 @@ export function HomePage() {
                 </div>
               ))}
             </div>
-
-            {/* Next/Prev Navigation Buttons */}
-            <div className="hidden sm:flex items-center justify-end gap-2 mt-4">
-              <button
-                type="button"
-                onClick={() => scrollCarousel(deliveredScrollRef, "left")}
-                aria-label="Previous homes"
-                className="size-8 rounded-full border border-border bg-white dark:bg-card flex items-center justify-center text-foreground hover:bg-accent hover:text-white hover:border-accent transition-colors shadow-2xs cursor-pointer"
-              >
-                <ChevronLeft className="size-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollCarousel(deliveredScrollRef, "right")}
-                aria-label="Next homes"
-                className="size-8 rounded-full border border-border bg-white dark:bg-card flex items-center justify-center text-foreground hover:bg-accent hover:text-white hover:border-accent transition-colors shadow-2xs cursor-pointer"
-              >
-                <ChevronRight className="size-4" />
-              </button>
-            </div>
           </div>
         </div>
       </section>
