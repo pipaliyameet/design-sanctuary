@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Search, Check, Image as ImageIcon, Loader2, CheckCircle2, ArrowRight } from "lucide-react";
+import { Search, Check, Image as ImageIcon, Loader2, CheckCircle2, ArrowRight, Sparkles } from "lucide-react";
 import { mediaService } from "@/services/media.service";
 import { isPhotoDeleted } from "@/lib/google-drive-photos";
 import { DriveImage } from "@/components/site/DriveImage";
