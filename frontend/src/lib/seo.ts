@@ -1,5 +1,5 @@
 export const SITE_URL = "https://right-angle-design-studio.vercel.app";
-export const SITE_NAME = "Right Angle Design Studio";
+export const SITE_NAME = "RIGHT ANGLE DESIGN STUDIO";
 export const DEFAULT_OG_IMAGE =
   "https://right-angle-design-studio.vercel.app/brand-assets/og-studio-logo-1200x630.png";
 

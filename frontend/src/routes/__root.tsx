@@ -103,7 +103,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { name: "referrer", content: "no-referrer" },
       { name: "author", content: "Right Angle Design Studio" },
-      { property: "og:site_name", content: "Right Angle Design Studio" },
+      { property: "og:site_name", content: "RIGHT ANGLE DESIGN STUDIO" },
       { property: "og:locale", content: "en_IN" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
