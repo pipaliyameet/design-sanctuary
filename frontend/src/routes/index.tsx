@@ -193,9 +193,8 @@ export function HomePage() {
     return raw;
   }, [data]);
 
-  // Hero Carousel State & Auto-scroll (5000ms duration)
+  // Hero Carousel State & Auto-scroll (3000ms duration)
   const [currentSlide, setCurrentSlide] = useState(0);
-  const [heroPaused, setHeroPaused] = useState(false);
 
   const nextSlide = () => {
     setCurrentSlide((prev) => (prev + 1) % heroSlides.length);
@@ -206,12 +205,12 @@ export function HomePage() {
   };
 
   useEffect(() => {
-    if (heroPaused) return;
+    if (activeLightboxPhoto || heroSlides.length <= 1) return;
     const interval = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % heroSlides.length);
-    }, 5000);
+    }, 3000);
     return () => clearInterval(interval);
-  }, [heroPaused, heroSlides.length]);
+  }, [activeLightboxPhoto, heroSlides.length]);
 
   // 1. One-stop shop for all things interiors (Offerings Showcase)
   const offerings: OfferingItem[] = useMemo(() => {
@@ -286,12 +285,10 @@ export function HomePage() {
   return (
     <PublicShell>
       {/* =========================================================================
-          SECTION 01 — FULL-SCREEN / CINEMATIC HERO (Livspace Reference: Screenshot 1)
-          AUTOSCROLLING / AUTO-ADVANCING SLIDER (5-second duration, pause on hover)
+          SECTION 01 — FULL-SCREEN / CINEMATIC HERO
+          AUTOSCROLLING / AUTO-ADVANCING SLIDER (3-second duration)
           ========================================================================= */}
       <section
-        onMouseEnter={() => setHeroPaused(true)}
-        onMouseLeave={() => setHeroPaused(false)}
         className="group/hero relative isolate w-full aspect-[4/5] min-h-[460px] max-h-[580px] sm:aspect-[16/10] lg:h-[calc(100vh-140px)] lg:min-h-[540px] lg:max-h-[740px] overflow-hidden flex flex-col justify-end pt-4 pb-5 sm:pb-8 select-none"
       >
         {/* Background Images with Smooth Crossfade (only mount active/visited slides to avoid competing with LCP) */}
