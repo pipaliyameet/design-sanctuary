@@ -85,7 +85,7 @@ export const Route = createFileRoute("/")({
   component: HomePage,
   head: () => ({
     meta: [
-      { title: "Right Angle Design Studio — Turnkey Interior Architecture & Living Sanctuaries" },
+      { title: "Right Angle Design Studio" },
       {
         name: "description",
         content:
