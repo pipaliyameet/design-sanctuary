@@ -276,7 +276,11 @@ function AuthPage() {
         throw new Error("Could not sign in with Google. Please try again.");
       }
 
-      await queryClient.invalidateQueries({ queryKey: ["session"] });
+      if (res?.user) {
+        queryClient.setQueryData(["session"], res.user);
+      } else {
+        await queryClient.invalidateQueries({ queryKey: ["session"] });
+      }
       goToDestination(res.user);
     } catch (err: any) {
       const message =
@@ -386,7 +390,11 @@ function AuthPage() {
       try {
         sessionStorage.removeItem("rads_login_lock_until");
       } catch {}
-      await queryClient.invalidateQueries({ queryKey: ["session"] });
+      if (res?.user) {
+        queryClient.setQueryData(["session"], res.user);
+      } else {
+        await queryClient.invalidateQueries({ queryKey: ["session"] });
+      }
       goToDestination(res.user);
     } catch (err: any) {
       if (err?.status === 429 || err?.code === "ACCOUNT_LOCKED") {

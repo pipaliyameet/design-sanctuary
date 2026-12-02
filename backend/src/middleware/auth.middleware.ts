@@ -30,20 +30,21 @@ export function invalidateAuthUserCache(userId?: string) {
 
 export async function authenticate(req: Request, res: Response, next: NextFunction) {
   try {
-    let token = req.cookies?.[env.COOKIE_NAME];
+    const cookieToken = req.cookies?.[env.COOKIE_NAME];
+    const authHeader = req.headers.authorization;
+    const bearerToken =
+      authHeader && authHeader.startsWith("Bearer ") ? authHeader.substring(7) : undefined;
 
-    if (!token) {
-      const authHeader = req.headers.authorization;
-      if (authHeader && authHeader.startsWith("Bearer ")) {
-        token = authHeader.substring(7);
-      }
-    }
-
-    if (!token) {
+    if (!cookieToken && !bearerToken) {
       return next();
     }
 
-    const payload = verifyToken(token);
+    // Prefer valid cookie token, fall back to valid Bearer token if cookie is missing/stale
+    let payload = cookieToken ? verifyToken(cookieToken) : null;
+    if (!payload && bearerToken) {
+      payload = verifyToken(bearerToken);
+    }
+
     if (!payload || !payload.userId) {
       clearSessionCookie(res);
       req.authError = {
@@ -96,11 +97,17 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
       return next();
     }
 
-    const validation = await validateSessionRecord(payload.sessionId, {
-      userId: resolvedUser.id,
-      roles: resolvedUser.roles,
-      isStaff: resolvedUser.isStaff,
-    });
+    let validation: Awaited<ReturnType<typeof validateSessionRecord>>;
+    try {
+      validation = await validateSessionRecord(payload.sessionId, {
+        userId: resolvedUser.id,
+        roles: resolvedUser.roles,
+        isStaff: resolvedUser.isStaff,
+      });
+    } catch (sessionErr) {
+      console.warn("[Auth Middleware] Session validation error:", sessionErr);
+      return next();
+    }
 
     if (!validation.valid) {
       clearSessionCookie(res);

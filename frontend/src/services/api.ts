@@ -3,17 +3,19 @@ import { API_BASE_URL } from "../config/api";
 
 class ApiClient {
   private baseUrl: string;
+  private memoryToken: string | null = null;
 
   constructor(baseUrl: string) {
     this.baseUrl = baseUrl.replace(/\/$/, "");
   }
 
   private getToken(): string | null {
-    return null;
+    return this.memoryToken;
   }
 
-  public setToken(_token: string) {
-    // Authentication tokens are managed via HttpOnly cookies; do not persist sensitive tokens in localStorage.
+  public setToken(token: string) {
+    // Store token only in memory for active SPA requests; persistent auth uses HttpOnly cookies (never localStorage).
+    this.memoryToken = token ? token.trim() : null;
     if (typeof window !== "undefined") {
       try {
         localStorage.removeItem("studio_auth_token");
@@ -22,11 +24,11 @@ class ApiClient {
   }
 
   public clearToken() {
+    this.memoryToken = null;
     if (typeof window !== "undefined") {
       try {
         localStorage.removeItem("studio_auth_token");
         localStorage.removeItem("studio_user");
-        document.cookie = "studio_auth_token=; path=/; max-age=0; SameSite=Lax";
       } catch {}
     }
   }
@@ -69,7 +71,11 @@ class ApiClient {
     }
 
     if (!response.ok || json.success === false) {
-      if (response.status === 401 && !endpoint.includes("/auth/login")) {
+      if (
+        response.status === 401 &&
+        !endpoint.includes("/auth/login") &&
+        json.code !== "DRIVE_AUTH_EXPIRED"
+      ) {
         this.clearToken();
         if (typeof window !== "undefined") {
           try {

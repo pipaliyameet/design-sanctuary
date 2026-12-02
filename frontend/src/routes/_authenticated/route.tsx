@@ -3,17 +3,26 @@ import { getMySession, type SessionInfo } from "@/lib/session.functions";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
-  beforeLoad: async ({ location }) => {
-    // 1. SSR Guard: The server in Node/Nitro has no access to client localStorage.
+  beforeLoad: async ({ location, context }) => {
+    // 1. SSR Guard: The server in Node/Nitro has no access to client cookies/session.
     // Allow the route to hydrate on the client without premature server-side redirection.
     if (typeof window === "undefined") {
       return;
     }
 
-    // 2. Client verification
+    // 2. Client verification (reuse React Query cache briefly so page transitions don't race /auth/me)
     let session: SessionInfo | null = null;
     try {
-      session = await getMySession();
+      const qc = (context as any)?.queryClient;
+      if (qc) {
+        session = await qc.ensureQueryData({
+          queryKey: ["session"],
+          queryFn: () => getMySession(),
+          staleTime: 30_000,
+        });
+      } else {
+        session = await getMySession();
+      }
     } catch {
       session = null;
     }

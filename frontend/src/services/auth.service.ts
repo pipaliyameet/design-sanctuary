@@ -4,6 +4,9 @@ import { SessionUser } from "../types/api";
 export const authService = {
   async login(credentials: { email: string; password: string }): Promise<{ user: SessionUser; token: string }> {
     const data = await api.post<{ user: SessionUser; token: string }>("/auth/login", credentials);
+    if (data?.token) {
+      api.setToken(data.token);
+    }
     if (data?.user && typeof window !== "undefined") {
       try {
         sessionStorage.removeItem("rads_session_expired");
@@ -22,6 +25,9 @@ export const authService = {
     picture?: string;
   }): Promise<{ user: SessionUser; token: string }> {
     const data = await api.post<{ user: SessionUser; token: string }>("/auth/google", payload);
+    if (data?.token) {
+      api.setToken(data.token);
+    }
     if (data?.user && typeof window !== "undefined") {
       try {
         sessionStorage.removeItem("rads_session_expired");
@@ -41,6 +47,9 @@ export const authService = {
     role?: string;
   }): Promise<{ user: SessionUser; token: string }> {
     const data = await api.post<{ user: SessionUser; token: string }>("/auth/signup", payload);
+    if (data?.token) {
+      api.setToken(data.token);
+    }
     if (data?.user && typeof window !== "undefined") {
       try {
         sessionStorage.removeItem("rads_session_expired");
