@@ -15,11 +15,14 @@ import {
   Clock,
   Search,
   User,
+  Phone,
+  CheckCircle2,
 } from "lucide-react";
 import { getStudioAuditLog } from "@/lib/studio-admin.functions";
 import { updateUserProfile } from "@/lib/session.functions";
 import { useSession } from "@/hooks/useSession";
 import { useSiteContact } from "@/hooks/useSiteContact";
+import { publicService } from "@/services/public.service";
 import { broadcastCmsUpdate } from "@/lib/cms-live-sync";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
 import {
@@ -70,7 +73,66 @@ function StudioSettingsPage() {
   const [activeTab, setActiveTab] = useState("account");
   const [auditSearch, setAuditSearch] = useState("");
 
-  const { phone: sitePhone } = useSiteContact();
+  const { phone: sitePhone, countryCode: siteCountryCode, whatsappNumber: siteWhatsapp } = useSiteContact();
+
+  // Business Contact Settings State (Centralized MongoDB Singleton)
+  const [contactCountryCode, setContactCountryCode] = useState(siteCountryCode || "+91");
+  const [contactPhone, setContactPhone] = useState(sitePhone || "");
+  const [contactWhatsapp, setContactWhatsapp] = useState("");
+  const [contactSavedBanner, setContactSavedBanner] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (sitePhone) {
+      setContactPhone(sitePhone);
+    }
+    if (siteCountryCode) {
+      setContactCountryCode(siteCountryCode);
+    }
+  }, [sitePhone, siteCountryCode]);
+
+  const contactMutation = useMutation({
+    mutationFn: async (payload: { phoneNumber: string; countryCode?: string; whatsappNumber?: string }) => {
+      return publicService.updateContactSettings(payload);
+    },
+    onSuccess: (res) => {
+      const updatedDisplay = res?.contact?.displayPhoneNumber || contactPhone;
+      setContactSavedBanner(`Live across entire website: ${updatedDisplay}`);
+      toast.success("Business contact settings saved!", {
+        description: `All pages, header, footer, call & WhatsApp links now use ${updatedDisplay}.`,
+      });
+      queryClient.invalidateQueries({ queryKey: ["public-settings"] });
+      queryClient.invalidateQueries({ queryKey: ["session"] });
+      queryClient.invalidateQueries({ queryKey: ["studio"] });
+      queryClient.invalidateQueries({ queryKey: ["home-content"] });
+      queryClient.refetchQueries({ queryKey: ["public-settings"] });
+      broadcastCmsUpdate({ type: "contact" });
+    },
+    onError: (err: any) => {
+      setContactSavedBanner(null);
+      toast.error(err?.message || "Failed to update business contact settings.");
+    },
+  });
+
+  const handleContactSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    const digits = contactPhone.replace(/\D/g, "");
+    if (digits.length < 10 || digits.length > 15) {
+      toast.error("Please enter a valid 10 to 15 digit business phone number.");
+      return;
+    }
+    if (contactWhatsapp.trim()) {
+      const waDigits = contactWhatsapp.replace(/\D/g, "");
+      if (waDigits.length < 10 || waDigits.length > 15) {
+        toast.error("Please enter a valid 10 to 15 digit WhatsApp number (or leave blank to use primary).");
+        return;
+      }
+    }
+    contactMutation.mutate({
+      phoneNumber: contactPhone.trim(),
+      countryCode: contactCountryCode.trim() || "+91",
+      ...(contactWhatsapp.trim() ? { whatsappNumber: contactWhatsapp.trim() } : {}),
+    });
+  };
 
   // Owner Account State
   const [fullName, setFullName] = useState(session?.fullName || "");
@@ -170,6 +232,10 @@ function StudioSettingsPage() {
               <User className="size-3.5" />
               <span>Owner Account Profile</span>
             </TabsTrigger>
+            <TabsTrigger value="contact" className="text-xs gap-1.5 shrink-0 px-3 py-1.5">
+              <Phone className="size-3.5" />
+              <span>Business Contact Settings</span>
+            </TabsTrigger>
             <TabsTrigger value="profile" className="text-xs shrink-0 px-3 py-1.5">
               Studio Practice Profile
             </TabsTrigger>
@@ -266,7 +332,89 @@ function StudioSettingsPage() {
           </form>
         </TabsContent>
 
-        {/* 1. STUDIO PRACTICE PROFILE */}
+        {/* 1. BUSINESS CONTACT SETTINGS */}
+        <TabsContent value="contact" className="space-y-6 max-w-2xl">
+          <form
+            onSubmit={handleContactSave}
+            className="rounded border border-border bg-card p-4 sm:p-6 space-y-4 text-xs shadow-xs"
+          >
+            <div className="pb-3 border-b border-border flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-medium text-foreground">Business Contact Settings</h3>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  Single authoritative phone number stored in MongoDB and synced across header, footer, contact page, Call Now, and WhatsApp buttons.
+                </p>
+              </div>
+              <div className="rounded bg-accent/10 border border-accent/30 px-2.5 py-1 text-[11px] font-mono text-accent">
+                Saved: {sitePhone}
+              </div>
+            </div>
+
+            {contactSavedBanner && (
+              <div className="flex items-center gap-2 rounded border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-emerald-700 dark:text-emerald-300 text-xs">
+                <CheckCircle2 className="size-4 shrink-0" />
+                <span>{contactSavedBanner}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div>
+                <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                  Country Code
+                </Label>
+                <Input
+                  value={contactCountryCode}
+                  onChange={(e) => setContactCountryCode(e.target.value)}
+                  placeholder="+91"
+                  className="mt-1.5 font-mono"
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                  Primary Business Phone Number *
+                </Label>
+                <Input
+                  value={contactPhone}
+                  onChange={(e) => setContactPhone(e.target.value)}
+                  placeholder="+91 90996 79841"
+                  className="mt-1.5 font-mono"
+                  required
+                />
+              </div>
+            </div>
+
+            <div>
+              <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                WhatsApp Number (Optional — defaults to primary number)
+              </Label>
+              <Input
+                value={contactWhatsapp}
+                onChange={(e) => setContactWhatsapp(e.target.value)}
+                placeholder={`Leave blank to use ${siteWhatsapp}`}
+                className="mt-1.5 font-mono"
+              />
+              <p className="text-[10px] text-muted-foreground mt-1">
+                Active WhatsApp link destination: <span className="font-mono text-foreground">https://wa.me/{siteWhatsapp}</span>
+              </p>
+            </div>
+
+            <div className="pt-2 flex items-center justify-between border-t border-border">
+              <span className="text-[10px] text-muted-foreground">
+                Admin-only endpoint · Normalized & cached automatically
+              </span>
+              <Button
+                type="submit"
+                disabled={contactMutation.isPending}
+                className="bg-accent text-accent-foreground hover:bg-accent/90 text-xs px-5 cursor-pointer gap-1.5"
+              >
+                <Save className="size-3.5" />
+                <span>{contactMutation.isPending ? "Saving Changes…" : "Save Changes"}</span>
+              </Button>
+            </div>
+          </form>
+        </TabsContent>
+
+        {/* 2. STUDIO PRACTICE PROFILE */}
         <TabsContent value="profile" className="space-y-6 max-w-2xl">
           <form
             onSubmit={handleSave}

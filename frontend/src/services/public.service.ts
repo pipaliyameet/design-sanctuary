@@ -71,6 +71,34 @@ export const publicService = {
     return api.get("/public/settings");
   },
 
+  async getContactSettings() {
+    return api.get<{
+      contact: {
+        phoneNumber: string;
+        countryCode: string;
+        displayPhoneNumber: string;
+        whatsappNumber: string;
+      };
+      updatedAt: string | null;
+    }>("/settings/contact");
+  },
+
+  async updateContactSettings(data: {
+    phoneNumber: string;
+    countryCode?: string;
+    whatsappNumber?: string;
+  }) {
+    return api.put<{
+      contact: {
+        phoneNumber: string;
+        countryCode: string;
+        displayPhoneNumber: string;
+        whatsappNumber: string;
+      };
+      updatedAt: string;
+    }>("/admin/settings/contact", data);
+  },
+
   async listCaseStudies(params?: { category?: string }): Promise<CaseCard[]> {
     return api.get<CaseCard[]>("/public/projects", params);
   },

@@ -16,6 +16,7 @@ import {
 import { sendSuccess, sendError } from "../utils/response.js";
 import { env } from "../config/env.js";
 import { invalidateAuthUserCache } from "../middleware/auth.middleware.js";
+import { normalizeContactPhone } from "./settings.controller.js";
 
 const loginSchema = z.object({
   email: z.string().trim().min(3, "Please enter a valid email address.").includes("@", { message: "Please enter a valid email address." }),
@@ -597,19 +598,30 @@ export async function updateProfile(req: Request, res: Response, next: NextFunct
     // Sync staff/owner phone number update across site-wide public settings & consultationPhone
     if (req.user.isStaff && typeof phone === "string" && phone.trim()) {
       const cleanPhone = phone.trim();
+      const normalized = normalizeContactPhone(cleanPhone, "+91");
+      const displayPhone = normalized?.displayPhoneNumber || cleanPhone;
       const settingsCol = await getCollection<SiteSettingsDoc>("siteSettings");
       const now = new Date();
       await Promise.all([
         settingsCol.updateOne(
           { key: "consultationPhone" },
-          { $set: { key: "consultationPhone", value: cleanPhone, updatedAt: now } },
+          { $set: { key: "consultationPhone", value: displayPhone, updatedAt: now } },
           { upsert: true },
         ),
         settingsCol.updateOne(
           { key: "studio_profile" },
-          { $set: { key: "studio_profile", "value.phone": cleanPhone, updatedAt: now } },
+          { $set: { key: "studio_profile", "value.phone": displayPhone, updatedAt: now } },
           { upsert: true },
         ),
+        ...(normalized
+          ? [
+              settingsCol.updateOne(
+                { key: "contact" },
+                { $set: { key: "contact", value: normalized, updatedAt: now, updatedBy: req.user.id } },
+                { upsert: true },
+              ),
+            ]
+          : []),
       ]);
       invalidatePublicCache();
     }

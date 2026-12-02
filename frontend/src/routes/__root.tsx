@@ -15,6 +15,7 @@ import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Toaster } from "@/components/ui/sonner";
 import { useCmsLiveSync } from "@/lib/cms-live-sync";
 import { installInspectionDeterrents } from "@/lib/inspection-deterrents";
+import { publicService } from "@/services/public.service";
 
 import type { ErrorComponentProps } from "@tanstack/react-router";
 
@@ -97,6 +98,18 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  loader: async ({ context }) => {
+    try {
+      await context.queryClient.ensureQueryData({
+        queryKey: ["public-settings"],
+        queryFn: () => publicService.getContactSettings(),
+        staleTime: 30_000,
+      });
+    } catch {
+      // Fallback safely to client fetch if SSR backend is unreachable
+    }
+    return null;
+  },
   head: () => ({
     meta: [
       { charSet: "utf-8" },

@@ -308,8 +308,11 @@ export async function getSiteSettings(req: Request, res: Response, next: NextFun
     let consultationPhoneUpdatedAt: Date | null = null;
     for (const doc of settingsDocs) {
       settingsMap[doc.key] = doc.value;
-      if (doc.key === "consultationPhone" && doc.updatedAt) {
-        consultationPhoneUpdatedAt = new Date(doc.updatedAt);
+      if ((doc.key === "contact" || doc.key === "consultationPhone") && doc.updatedAt) {
+        const dt = new Date(doc.updatedAt);
+        if (!consultationPhoneUpdatedAt || dt > consultationPhoneUpdatedAt) {
+          consultationPhoneUpdatedAt = dt;
+        }
       }
     }
 
@@ -330,15 +333,19 @@ export async function getSiteSettings(req: Request, res: Response, next: NextFun
       Boolean(staffPhone) &&
       (!consultationPhoneUpdatedAt || (staffUpdatedAt !== null && staffUpdatedAt > consultationPhoneUpdatedAt));
 
+    const contactObj = settingsMap.contact && typeof settingsMap.contact === "object" ? settingsMap.contact : null;
     const resolvedPhone =
       (useStaffPhone ? staffPhone : "") ||
+      extractStr(contactObj?.displayPhoneNumber) ||
+      extractStr(contactObj?.phoneNumber) ||
       extractStr(settingsMap.consultationPhone) ||
       extractStr(settingsMap.studio_profile?.phone) ||
       staffPhone ||
       "+91 95375 86804";
     const digitsOnly = resolvedPhone.replace(/\D/g, "");
+    const resolvedWa = extractStr(contactObj?.whatsappNumber).replace(/\D/g, "");
     const whatsappNumber =
-      digitsOnly.length === 10 ? `91${digitsOnly}` : digitsOnly || "919537586804";
+      resolvedWa || (digitsOnly.length === 10 ? `91${digitsOnly}` : digitsOnly || "919537586804");
 
     const payload = {
       studioName: "Right-Angle-Design-Studio",
@@ -350,6 +357,12 @@ export async function getSiteSettings(req: Request, res: Response, next: NextFun
       phone: resolvedPhone,
       consultationPhone: resolvedPhone,
       whatsappNumber,
+      contact: {
+        phoneNumber: digitsOnly ? `+${digitsOnly.length === 10 ? `91${digitsOnly}` : digitsOnly}` : resolvedPhone,
+        countryCode: extractStr(contactObj?.countryCode) || "+91",
+        displayPhoneNumber: resolvedPhone,
+        whatsappNumber,
+      },
     };
 
     setCached("site_settings", payload);
