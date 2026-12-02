@@ -9,7 +9,7 @@ import { requireAuth, requireStaff } from "../middleware/role.middleware.js";
 
 const router = Router();
 
-router.get("/", listTeam);
+router.get("/", requireAuth, requireStaff, listTeam);
 router.post("/", requireAuth, requireStaff, createTeamMember);
 router.patch("/:id", requireAuth, requireStaff, updateTeamMember);
 router.delete("/:id", requireAuth, requireStaff, deleteTeamMember);

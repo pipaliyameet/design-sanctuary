@@ -12,7 +12,13 @@ export const env = {
   FRONTEND_URL: process.env.FRONTEND_URL || "http://localhost:5173",
   MONGODB_URI: process.env.MONGODB_URI || "mongodb://localhost:27017",
   MONGODB_DB_NAME: process.env.MONGODB_DB_NAME || "interior_studio",
-  JWT_SECRET: process.env.JWT_SECRET || "interior-studio-super-secure-jwt-secret-key-2026-xyz",
+  JWT_SECRET: (() => {
+    const secret = (process.env.JWT_SECRET || "").trim();
+    if (!secret && process.env.NODE_ENV === "production") {
+      throw new Error("FATAL: JWT_SECRET environment variable must be set in production.");
+    }
+    return secret || "dev-only-insecure-jwt-secret-change-in-env";
+  })(),
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || "7d",
   COOKIE_NAME: "studio_auth_token",
 

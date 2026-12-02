@@ -23,9 +23,41 @@ function resolveProjectQuery(id: string): any {
   return { $or: [{ _id: id }, { slug: id }, { code: id }] };
 }
 
+async function getUserClientIds(user: NonNullable<Request["user"]>): Promise<string[]> {
+  const clientsCol = await getCollection<ClientDoc>("clients");
+  const userClientIds = user.clientIds || [];
+  const clientDocs = await clientsCol
+    .find({
+      $or: [
+        { userId: user.id },
+        { email: user.email.toLowerCase() },
+        ...(userClientIds.length > 0
+          ? [{ _id: { $in: userClientIds.map((id) => (ObjectId.isValid(id) ? new ObjectId(id) : id)) } }]
+          : []),
+      ],
+    })
+    .toArray();
+  const ids = new Set<string>(userClientIds.map(String));
+  for (const c of clientDocs) {
+    ids.add(String(c._id));
+  }
+  return Array.from(ids);
+}
+
+async function userCanAccessProject(user: Request["user"], project: ProjectDoc): Promise<boolean> {
+  if (!user) return false;
+  if (user.isStaff) return true;
+  const allowedClientIds = await getUserClientIds(user);
+  return Boolean(project.clientId && allowedClientIds.includes(String(project.clientId)));
+}
+
 export async function getClientPortalData(req: Request, res: Response, next: NextFunction) {
   try {
     const user = req.user;
+    if (!user) {
+      return sendError(res, "Authentication required.", 401, "UNAUTHORIZED");
+    }
+
     const [clientsCol, projectsCol, approvalsCol, invoicesCol, updatesCol] = await Promise.all([
       getCollection<ClientDoc>("clients"),
       getCollection<ProjectDoc>("projects"),
@@ -35,7 +67,7 @@ export async function getClientPortalData(req: Request, res: Response, next: Nex
     ]);
 
     let clientQuery: any = {};
-    if (user && !user.isStaff) {
+    if (!user.isStaff) {
       const userClientIds = user.clientIds || [];
       clientQuery = {
         $or: [
@@ -49,13 +81,37 @@ export async function getClientPortalData(req: Request, res: Response, next: Nex
     const clientDocs = await clientsCol.find(clientQuery).toArray();
     const clientIds = clientDocs.map((c) => String(c._id));
 
+    if (!user.isStaff && clientIds.length === 0) {
+      return sendSuccess(res, {
+        client: null,
+        clients: [],
+        projects: [],
+        pendingApprovalsCount: 0,
+        approvals: [],
+        invoices: [],
+        siteUpdates: [],
+      });
+    }
+
     let projectQuery: any = {};
-    if (user && !user.isStaff && clientIds.length > 0) {
+    if (!user.isStaff) {
       projectQuery = { clientId: { $in: clientIds } };
     }
 
     const projects = await projectsCol.find(projectQuery).toArray();
     const projectIds = projects.map((p) => String(p._id));
+
+    if (!user.isStaff && projectIds.length === 0) {
+      return sendSuccess(res, {
+        client: clientDocs[0] ? { ...clientDocs[0], id: String(clientDocs[0]._id) } : null,
+        clients: clientDocs.map((c) => ({ ...c, id: String(c._id) })),
+        projects: [],
+        pendingApprovalsCount: 0,
+        approvals: [],
+        invoices: [],
+        siteUpdates: [],
+      });
+    }
 
     const [approvals, invoices, siteUpdates] = await Promise.all([
       approvalsCol.find(projectIds.length ? { projectId: { $in: projectIds } } : {}).sort({ requestedAt: -1 }).toArray(),
@@ -95,6 +151,10 @@ export async function getPortalProject(req: Request, res: Response, next: NextFu
     const project = await projectsCol.findOne(resolveProjectQuery(id));
     if (!project) {
       return sendError(res, "Project not found.", 404, "NOT_FOUND");
+    }
+
+    if (!(await userCanAccessProject(req.user, project))) {
+      return sendError(res, "Access denied to this project.", 403, "FORBIDDEN");
     }
 
     const pId = String(project._id);
@@ -138,6 +198,12 @@ export async function decideApproval(req: Request, res: Response, next: NextFunc
     const approval = await approvalsCol.findOne(query as any);
     if (!approval) {
       return sendError(res, "Approval not found.", 404, "NOT_FOUND");
+    }
+
+    const projectsCol = await getCollection<ProjectDoc>("projects");
+    const project = await projectsCol.findOne(resolveProjectQuery(String(approval.projectId)));
+    if (!project || !(await userCanAccessProject(user, project))) {
+      return sendError(res, "Access denied to this approval.", 403, "FORBIDDEN");
     }
 
     const now = new Date();
@@ -187,6 +253,12 @@ export async function addApprovalComment(req: Request, res: Response, next: Next
     const approval = await approvalsCol.findOne(query as any);
     if (!approval) {
       return sendError(res, "Approval not found.", 404, "NOT_FOUND");
+    }
+
+    const projectsCol = await getCollection<ProjectDoc>("projects");
+    const project = await projectsCol.findOne(resolveProjectQuery(String(approval.projectId)));
+    if (!project || !(await userCanAccessProject(user, project))) {
+      return sendError(res, "Access denied to this approval.", 403, "FORBIDDEN");
     }
 
     const now = new Date();

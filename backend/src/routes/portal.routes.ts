@@ -5,8 +5,11 @@ import {
   decideApproval,
   addApprovalComment,
 } from "../controllers/portal.controller.js";
+import { requireAuth } from "../middleware/role.middleware.js";
 
 const router = Router();
+
+router.use(requireAuth);
 
 router.get("/me", getClientPortalData);
 router.get("/projects/:id", getPortalProject);

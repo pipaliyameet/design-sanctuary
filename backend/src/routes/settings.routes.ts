@@ -4,7 +4,7 @@ import { listActivity } from "../controllers/settings.controller.js";
 import { requireAuth, requireStaff, requireAdmin } from "../middleware/role.middleware.js";
 
 export const settingsRouter = Router();
-settingsRouter.get("/", getSettings);
+settingsRouter.get("/", requireAuth, requireStaff, getSettings);
 settingsRouter.patch("/", requireAuth, requireAdmin, updateSettings);
 
 export const activityRouter = Router();

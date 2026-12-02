@@ -1,8 +1,14 @@
 import { Request, Response, NextFunction } from "express";
+import { z } from "zod";
 import { getCollection } from "../config/database.js";
 import { ActivityLogDoc, SiteSettingsDoc } from "../models/types.js";
-import { sendSuccess } from "../utils/response.js";
+import { sendSuccess, sendError } from "../utils/response.js";
 import { invalidatePublicCache } from "./public.controller.js";
+
+const updateSettingSchema = z.object({
+  key: z.string().trim().min(1).max(100).regex(/^[a-zA-Z0-9_.-]+$/),
+  value: z.unknown(),
+});
 
 export async function listActivity(req: Request, res: Response, next: NextFunction) {
   try {
@@ -32,11 +38,12 @@ export async function getSettings(req: Request, res: Response, next: NextFunctio
 
 export async function updateSettings(req: Request, res: Response, next: NextFunction) {
   try {
-    const col = await getCollection<SiteSettingsDoc>("siteSettings");
-    const { key, value } = req.body;
-    if (!key) {
-      return sendSuccess(res, { ok: true });
+    const parsed = updateSettingSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return sendError(res, "Invalid setting key or payload.", 400, "VALIDATION_ERROR");
     }
+    const { key, value } = parsed.data;
+    const col = await getCollection<SiteSettingsDoc>("siteSettings");
 
     await col.updateOne(
       { key },

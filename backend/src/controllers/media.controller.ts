@@ -475,6 +475,9 @@ export async function listMedia(req: Request, res: Response, next: NextFunction)
     if (visibility) {
       query.visibility = visibility;
     }
+    if (!req.user?.isStaff) {
+      query.visibility = "website";
+    }
     if (isFeatured !== undefined) {
       query.isFeatured = isFeatured === "true";
     }
@@ -533,6 +536,9 @@ export async function getMediaById(req: Request, res: Response, next: NextFuncti
     const item = await mediaCol.findOne(query as any);
     if (!item) {
       return sendError(res, "Media asset not found.", 404, "NOT_FOUND");
+    }
+    if (!req.user?.isStaff && item.visibility !== "website") {
+      return sendError(res, "Access denied.", 403, "FORBIDDEN");
     }
 
     return sendSuccess(res, {

@@ -39,7 +39,7 @@ router.get("/drive-status", getDriveStatusHandler);
 router.get("/drive-image/:id", proxyDriveImage);
 router.get("/local/:filename", serveLocalMedia);
 router.get("/stream-video/:id", streamVideo);
-router.get("/connect-google-drive", getGoogleOAuthUrlHandler);
+router.get("/connect-google-drive", requireAuth, requireStaff, getGoogleOAuthUrlHandler);
 router.get("/oauth-callback", googleOAuthCallbackHandler);
 router.post("/sync-drive", requireAuth, requireStaff, syncGoogleDriveMediaHandler);
 router.get("/sync-drive", requireAuth, requireStaff, syncGoogleDriveMediaHandler);

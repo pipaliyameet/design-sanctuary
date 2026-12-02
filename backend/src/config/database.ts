@@ -1057,8 +1057,8 @@ export async function connectToDatabase(): Promise<Db> {
     if (env.MONGODB_URI) {
       console.log(`[MongoDB] Connecting to database: ${env.MONGODB_DB_NAME}...`);
       client = new MongoClient(env.MONGODB_URI, {
-        maxPoolSize: 20,
-        minPoolSize: 5,
+        maxPoolSize: 10,
+        minPoolSize: 1,
         serverSelectionTimeoutMS: 5000,
         connectTimeoutMS: 10000,
       });
