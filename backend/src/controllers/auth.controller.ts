@@ -3,7 +3,8 @@ import { z } from "zod";
 import { ObjectId } from "mongodb";
 import { google } from "googleapis";
 import { getCollection } from "../config/database.js";
-import { UserDoc, ClientDoc } from "../models/types.js";
+import { UserDoc, ClientDoc, SiteSettingsDoc } from "../models/types.js";
+import { invalidatePublicCache } from "./public.controller.js";
 import { hashPassword, verifyPassword } from "../utils/password.js";
 import {
   clearSessionCookie,
@@ -592,6 +593,26 @@ export async function updateProfile(req: Request, res: Response, next: NextFunct
     }
 
     invalidateAuthUserCache(String(result._id));
+
+    // Sync staff/owner phone number update across site-wide public settings & consultationPhone
+    if (req.user.isStaff && typeof phone === "string" && phone.trim()) {
+      const cleanPhone = phone.trim();
+      const settingsCol = await getCollection<SiteSettingsDoc>("siteSettings");
+      const now = new Date();
+      await Promise.all([
+        settingsCol.updateOne(
+          { key: "consultationPhone" },
+          { $set: { key: "consultationPhone", value: cleanPhone, updatedAt: now } },
+          { upsert: true },
+        ),
+        settingsCol.updateOne(
+          { key: "studio_profile" },
+          { $set: { key: "studio_profile", "value.phone": cleanPhone, updatedAt: now } },
+          { upsert: true },
+        ),
+      ]);
+      invalidatePublicCache();
+    }
 
     return sendSuccess(
       res,

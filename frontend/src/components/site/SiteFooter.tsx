@@ -2,9 +2,11 @@ import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, Instagram, Facebook, MessageSquare, Phone, Mail } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { STUDIO_DETAILS } from "@/lib/public.functions";
+import { useSiteContact } from "@/hooks/useSiteContact";
 
 export function SiteFooter() {
   const currentYear = new Date().getFullYear();
+  const { phone, telHref, whatsappNumber } = useSiteContact();
 
   return (
     <footer className="border-t border-border bg-card/60 text-foreground transition-colors">
@@ -43,7 +45,7 @@ export function SiteFooter() {
                 <Instagram className="size-4" />
               </a>
               <a
-                href={`https://wa.me/${STUDIO_DETAILS.whatsappNumber}?text=${encodeURIComponent("Hello Right Angle Design Studio, I would like to discuss an interior design project.")}`}
+                href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent("Hello Right Angle Design Studio, I would like to discuss an interior design project.")}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="WhatsApp"
@@ -109,8 +111,8 @@ export function SiteFooter() {
                       1st Floor, Shree Nathji Complex, Junagadh Road, Jetpur ↗
                     </a>
                   </p>
-                  <a href={`tel:${STUDIO_DETAILS.phone}`} className="mt-0.5 inline-block text-accent font-mono font-semibold hover:underline">
-                    📞 {STUDIO_DETAILS.phone}
+                  <a href={telHref} className="mt-0.5 inline-block text-accent font-mono font-semibold hover:underline">
+                    📞 {phone}
                   </a>
                 </div>
                 <div>
@@ -129,8 +131,8 @@ export function SiteFooter() {
                       919, RK Empire, Near Mavdi Bridge, 150 Ft. Ring Road, Rajkot - 360004 ↗
                     </a>
                   </p>
-                  <a href={`tel:${STUDIO_DETAILS.phone}`} className="mt-0.5 inline-block text-accent font-mono font-semibold hover:underline">
-                    📞 {STUDIO_DETAILS.phone}
+                  <a href={telHref} className="mt-0.5 inline-block text-accent font-mono font-semibold hover:underline">
+                    📞 {phone}
                   </a>
                 </div>
                 <div className="sm:col-span-2">
@@ -139,8 +141,8 @@ export function SiteFooter() {
                     <span className="text-[9px] font-mono uppercase px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold">Site Bookings Only</span>
                   </div>
                   <p>On-Site Client Consultations & Project Bookings (By Appointment · No Office)</p>
-                  <a href={`tel:${STUDIO_DETAILS.phone}`} className="mt-0.5 inline-block text-accent font-mono font-semibold hover:underline">
-                    📞 {STUDIO_DETAILS.phone}
+                  <a href={telHref} className="mt-0.5 inline-block text-accent font-mono font-semibold hover:underline">
+                    📞 {phone}
                   </a>
                 </div>
               </div>

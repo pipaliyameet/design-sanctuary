@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { STUDIO_DETAILS } from "@/lib/public.functions";
 import { useSession } from "@/hooks/useSession";
 import { useFavorites } from "@/hooks/useFavorites";
+import { useSiteContact } from "@/hooks/useSiteContact";
 import { logoutUser } from "@/lib/session.functions";
 import { api } from "@/services/api";
 import { toast } from "sonner";
@@ -84,6 +85,7 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
   const queryClient = useQueryClient();
   const { data: session } = useSession();
   const { count: favoritesCount } = useFavorites();
+  const { phone: sitePhone, telHref, whatsappNumber } = useSiteContact();
 
   const isAuthenticated = Boolean(session?.email || session?.userId);
   const isClient = Boolean(isAuthenticated && !session?.isStaff);
@@ -631,7 +633,7 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
 
             <div className="grid grid-cols-2 gap-2.5 pt-2">
               <a
-                href={`https://wa.me/${STUDIO_DETAILS.whatsappNumber}?text=${encodeURIComponent("Hello Right Angle Design Studio, I would like to get a quote for my interiors.")}`}
+                href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent("Hello Right Angle Design Studio, I would like to get a quote for my interiors.")}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="min-h-[44px] flex items-center justify-center gap-1.5 border border-border bg-card/60 p-2.5 text-xs uppercase tracking-wider text-muted-foreground hover:text-foreground hover:border-accent transition-colors rounded text-center"
@@ -639,7 +641,7 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
                 <MessageSquare className="size-3.5 text-accent shrink-0" /> <span>WhatsApp</span>
               </a>
               <a
-                href={`tel:${STUDIO_DETAILS.phone}`}
+                href={telHref}
                 className="min-h-[44px] flex items-center justify-center gap-1.5 border border-border bg-card/60 p-2.5 text-xs uppercase tracking-wider text-muted-foreground hover:text-foreground hover:border-accent transition-colors rounded text-center"
               >
                 <Phone className="size-3.5 text-accent shrink-0" /> <span>Call Studio</span>

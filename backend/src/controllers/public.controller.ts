@@ -308,14 +308,29 @@ export async function getSiteSettings(req: Request, res: Response, next: NextFun
       settingsMap[doc.key] = doc.value;
     }
 
+    const extractStr = (val: any): string => {
+      if (typeof val === "string") return val.trim();
+      if (val && typeof val === "object" && typeof val.value === "string") return val.value.trim();
+      return "";
+    };
+    const resolvedPhone =
+      extractStr(settingsMap.consultationPhone) ||
+      extractStr(settingsMap.studio_profile?.phone) ||
+      "+91 95375 86804";
+    const digitsOnly = resolvedPhone.replace(/\D/g, "");
+    const whatsappNumber =
+      digitsOnly.length === 10 ? `91${digitsOnly}` : digitsOnly || "919537586804";
+
     const payload = {
       studioName: "Right-Angle-Design-Studio",
       tagline: "Architecture & Interior Sanctuary",
-      phone: "+91 95375 86804",
       email: "rightangle011@gmail.com",
       address: "Studio 4B, The Mill District, Lower Parel, Mumbai 400013",
       instagram: "https://www.instagram.com/right_angle_interior_design/",
       ...settingsMap,
+      phone: resolvedPhone,
+      consultationPhone: resolvedPhone,
+      whatsappNumber,
     };
 
     setCached("site_settings", payload);

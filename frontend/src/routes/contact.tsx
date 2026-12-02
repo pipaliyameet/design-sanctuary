@@ -21,6 +21,7 @@ import {
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { buildSeoHead } from "@/lib/seo";
+import { useSiteContact } from "@/hooks/useSiteContact";
 
 export const Route = createFileRoute("/contact")({
   component: ContactPage,
@@ -63,9 +64,10 @@ const FAQS = [
 
 export function ContactPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const { phone, telHref, whatsappNumber } = useSiteContact();
 
   // Exact prefilled WhatsApp message:
-  const whatsappUrl = `https://wa.me/${STUDIO_DETAILS.whatsappNumber}?text=${encodeURIComponent(
+  const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
     "Hello, I would like to discuss my interior design project.",
   )}`;
 
@@ -139,10 +141,10 @@ export function ContactPage() {
 
               <div className="mt-5 pt-3 border-t border-border flex items-center justify-between gap-2">
                 <a
-                  href="tel:+919537586804"
+                  href={telHref}
                   className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-accent hover:underline"
                 >
-                  📞 +91 95375 86804
+                  📞 {phone}
                 </a>
                 <a
                   href={jetpurMapsUrl}
@@ -175,10 +177,10 @@ export function ContactPage() {
 
               <div className="mt-5 pt-3 border-t border-border flex items-center justify-between gap-2">
                 <a
-                  href="tel:+919537586804"
+                  href={telHref}
                   className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-accent hover:underline"
                 >
-                  📞 +91 95375 86804
+                  📞 {phone}
                 </a>
                 <a
                   href={rajkotMapsUrl}
@@ -211,10 +213,10 @@ export function ContactPage() {
 
               <div className="mt-5 pt-3 border-t border-border flex items-center justify-between gap-2">
                 <a
-                  href="tel:+919537586804"
+                  href={telHref}
                   className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-accent hover:underline"
                 >
-                  📞 +91 95375 86804
+                  📞 {phone}
                 </a>
                 <a
                   href={whatsappUrl}
@@ -294,12 +296,12 @@ export function ContactPage() {
                       <span className="text-xs font-mono uppercase font-bold tracking-wider">Direct Phone</span>
                     </div>
                     <p className="text-sm font-bold font-mono text-foreground mt-1">
-                      {STUDIO_DETAILS.phone}
+                      {phone}
                     </p>
                     <p className="text-[11px] text-muted-foreground mt-0.5">Mon – Sat, 10am – 7pm</p>
                   </div>
                   <a
-                    href={`tel:${STUDIO_DETAILS.phone.replace(/\s+/g, "")}`}
+                    href={telHref}
                     className="mt-3.5 w-full inline-flex items-center justify-center rounded bg-stone-100 dark:bg-stone-800 hover:bg-stone-900 hover:text-white px-3 py-1.5 text-xs font-semibold text-foreground transition-colors"
                   >
                     Call Now

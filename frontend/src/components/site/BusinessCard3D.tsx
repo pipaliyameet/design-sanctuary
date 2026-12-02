@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { cn } from "@/lib/utils";
+import { useSiteContact } from "@/hooks/useSiteContact";
 
 interface BusinessCard3DProps {
   className?: string;
@@ -425,6 +426,8 @@ function CodeCardFront() {
  * - "RIGHT ANGLE DESIGN STUDIO" in City Blueprint drafting font
  */
 function CodeCardBack() {
+  const { phone } = useSiteContact();
+  const displayPhone = phone.replace(/^\+91\s*/, "+91 - ");
   return (
     <div className="relative size-full p-4 sm:p-5 flex flex-col justify-between bg-[#be9f7b] text-[#111111] select-none font-sans">
       {/* Tactile Kraft Paper Texture Gradient */}
@@ -446,7 +449,7 @@ function CodeCardBack() {
           <div>
             <div className="flex items-baseline justify-between text-[11px] sm:text-[12.5px] font-bold tracking-tight text-[#111111]">
               <span className="font-extrabold">RAVI PIPALIYA</span>
-              <span className="font-semibold">: +91 - 95375 86804</span>
+              <span className="font-semibold">: {displayPhone}</span>
             </div>
             <p className="text-[9px] sm:text-[10px] text-[#222222] tracking-wider uppercase font-semibold mt-0.5">
               ( INTERIOR DESIGNER )

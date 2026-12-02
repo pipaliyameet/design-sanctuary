@@ -5,6 +5,7 @@ import {
   resolveVideoStreamUrl,
   type DriveVideo,
 } from "@/lib/google-drive-videos";
+import { useSiteContact } from "@/hooks/useSiteContact";
 
 interface ArchitecturalFilmsSectionProps {
   films?: DriveVideo[];
@@ -27,6 +28,7 @@ export function ArchitecturalFilmsSection({
   onEditFilm,
 }: ArchitecturalFilmsSectionProps = {}) {
   const [currentVideoIndex] = useState(0);
+  const { whatsappNumber } = useSiteContact();
 
   // Studio owner requested single reel showcase (reels 02 and 03 removed from display)
   const displayFilms = (propFilms && propFilms.length > 0 ? propFilms : ARCHITECTURAL_FILMS).slice(0, 1);
@@ -380,7 +382,7 @@ export function ArchitecturalFilmsSection({
                 </a>
 
                 <a
-                  href="https://wa.me/919537586804?text=Hello%20Right%20Angle%20Design%20Studio%2C%20I%20am%20interested%20in%20discussing%20an%20interior%20architecture%20project."
+                  href={`https://wa.me/${whatsappNumber}?text=Hello%20Right%20Angle%20Design%20Studio%2C%20I%20am%20interested%20in%20discussing%20an%20interior%20architecture%20project.`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded bg-foreground px-3.5 py-2 text-xs uppercase tracking-[0.14em] text-background font-medium hover:bg-accent hover:text-accent-foreground transition-colors min-h-[38px]"

@@ -4,6 +4,7 @@ import { SiteHeader } from "./SiteHeader";
 import { SiteFooter } from "./SiteFooter";
 import { BottomMobileNav } from "./BottomMobileNav";
 import { STUDIO_DETAILS } from "@/lib/public.functions";
+import { useSiteContact } from "@/hooks/useSiteContact";
 import { cn } from "@/lib/utils";
 
 export function WhatsAppIcon({ className = "size-7" }: { className?: string }) {
@@ -52,7 +53,8 @@ export function PublicShell({
         ? showFloatingWhatsApp
         : isHomePage;
 
-  const whatsappUrl = `https://wa.me/${STUDIO_DETAILS.whatsappNumber}?text=${encodeURIComponent("Hello Right-Angle-Design-Studio, I would like to discuss an interior design project.")}`;
+  const { whatsappNumber } = useSiteContact();
+  const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent("Hello Right-Angle-Design-Studio, I would like to discuss an interior design project.")}`;
 
   return (
     <div className="flex min-h-screen w-full max-w-full flex-col bg-background text-foreground selection:bg-accent/25 selection:text-foreground overflow-x-clip">

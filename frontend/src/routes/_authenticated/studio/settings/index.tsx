@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -19,6 +19,7 @@ import {
 import { getStudioAuditLog } from "@/lib/studio-admin.functions";
 import { updateUserProfile } from "@/lib/session.functions";
 import { useSession } from "@/hooks/useSession";
+import { broadcastCmsUpdate } from "@/lib/cms-live-sync";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
 import {
   AppShell,
@@ -74,22 +75,27 @@ function StudioSettingsPage() {
   const [userPhone, setUserPhone] = useState(session?.phone || "+91 98200 41100");
 
   // Keep state updated when session loads
-  useState(() => {
+  useEffect(() => {
     if (session) {
-      if (!fullName) setFullName(session.fullName || "");
-      if (!userTitle) setUserTitle(session.title || "Studio Owner & Principal");
-      if (!userPhone) setUserPhone(session.phone || "");
+      setFullName((prev) => prev || session.fullName || "");
+      setUserTitle((prev) => prev || session.title || "Studio Owner & Principal");
+      if (session.phone) {
+        setUserPhone(session.phone);
+      }
     }
-  });
+  }, [session]);
 
   const profileMutation = useMutation({
     mutationFn: async (payload: { fullName: string; title: string; phone?: string }) => {
       return updateProfileFn({ data: payload });
     },
     onSuccess: () => {
-      toast.success("Account profile updated successfully!");
+      toast.success("Account profile & site-wide phone number updated!");
       queryClient.invalidateQueries({ queryKey: ["session"] });
       queryClient.invalidateQueries({ queryKey: ["studio"] });
+      queryClient.invalidateQueries({ queryKey: ["public-settings"] });
+      queryClient.invalidateQueries({ queryKey: ["home-content"] });
+      broadcastCmsUpdate();
     },
     onError: (err: any) => {
       toast.error(err?.message || "Failed to update account profile.");

@@ -20,6 +20,7 @@ import { PublicShell } from "@/components/site/PublicShell";
 import { UserAvatar } from "@/components/app/UserAvatar";
 import { useSession } from "@/hooks/useSession";
 import { useFavorites } from "@/hooks/useFavorites";
+import { useSiteContact } from "@/hooks/useSiteContact";
 import { logoutUser, getMySession } from "@/lib/session.functions";
 import { DriveImage } from "@/components/site/DriveImage";
 import { DriveVideoThumbnail } from "@/components/site/VideoPlayer";
@@ -80,6 +81,7 @@ export const Route = createFileRoute("/profile")({
 function ClientProfilePage() {
   const { data: session } = useSession();
   const { favorites, removeFavorite, count, isLoading } = useFavorites();
+  const { phone: studioPhone, telHref } = useSiteContact();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -209,13 +211,13 @@ function ClientProfilePage() {
                 <span className="font-display text-base font-semibold text-foreground leading-none">{count}</span>
               </div>
               <a
-                href="tel:+919537586804"
+                href={telHref}
                 className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-lg bg-stone-50 dark:bg-stone-800/50 border border-stone-200/50 dark:border-stone-700/50 text-muted-foreground hover:text-foreground transition-colors"
               >
                 <span className="text-[11px]">Studio Assistance</span>
                 <span className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-foreground">
                   <Phone className="size-3 text-accent shrink-0" />
-                  <span>+91 95375 86804</span>
+                  <span>{studioPhone}</span>
                 </span>
               </a>
             </div>

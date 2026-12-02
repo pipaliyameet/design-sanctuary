@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowRight, CheckCircle2, Send, MessageSquare, AlertCircle } from "lucide-react";
 import { submitEnquiry, STUDIO_DETAILS } from "@/lib/public.functions";
+import { useSiteContact } from "@/hooks/useSiteContact";
 import { WhatsAppIcon } from "./PublicShell";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -11,6 +12,7 @@ interface ConsultationFormProps {
 }
 
 export function ConsultationForm({ className }: ConsultationFormProps) {
+  const { whatsappNumber } = useSiteContact();
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submittedData, setSubmittedData] = useState<{ name: string } | null>(null);
@@ -96,7 +98,7 @@ export function ConsultationForm({ className }: ConsultationFormProps) {
     const locStr = formData.city.trim() ? `\n• Location: ${formData.city.trim()}` : "";
     const msgStr = formData.message.trim() ? `\n• Requirements: ${formData.message.trim()}` : "";
     const text = `Hello Right Angle Design Studio,\n\nI have submitted an inquiry:\n• Name: ${nameStr}${locStr}${msgStr}\n\nLooking forward to connecting with Ravi Pipaliya.`;
-    return `https://wa.me/${STUDIO_DETAILS.whatsappNumber}?text=${encodeURIComponent(text)}`;
+    return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(text)}`;
   };
 
   if (submitted) {
