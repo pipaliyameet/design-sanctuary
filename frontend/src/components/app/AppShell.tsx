@@ -82,9 +82,9 @@ export function AppShell({
       console.warn("Logout error:", e);
     }
     api.clearToken();
-    await queryClient.resetQueries();
-    await queryClient.invalidateQueries();
-    navigate({ to: "/auth", search: { redirect: "/studio" } });
+    queryClient.setQueryData(["session"], null);
+    setShowLogoutConfirm(false);
+    navigate({ to: "/auth" });
   }
 
   const openQuickAction = (type: QuickActionType) => {

@@ -33,6 +33,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 const STUDIO_LOCATIONS = [
   {
@@ -95,18 +105,25 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
         .toUpperCase()
     : (session?.email?.[0] || "U").toUpperCase();
 
-  const handleLogout = async () => {
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+
+  const handleLogout = () => {
+    setOpen(false);
+    setShowLogoutConfirm(true);
+  };
+
+  const handleConfirmLogout = async () => {
     try {
       await logoutUser();
     } catch {
       // ignore network error cleanly
     }
     api.clearToken();
-    await queryClient.resetQueries();
-    await queryClient.invalidateQueries();
+    queryClient.setQueryData(["session"], null);
+    setShowLogoutConfirm(false);
     setOpen(false);
     toast.success("Logged out successfully");
-    navigate({ to: "/" });
+    navigate({ to: "/auth" });
   };
 
   // Close menus on route change
@@ -631,6 +648,27 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
           </div>
         </div>
       )}
+
+      {/* Sign Out Confirmation Modal */}
+      <AlertDialog open={showLogoutConfirm} onOpenChange={setShowLogoutConfirm}>
+        <AlertDialogContent className="bg-card border-border">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-display text-lg">Confirm Sign Out</AlertDialogTitle>
+            <AlertDialogDescription className="text-muted-foreground text-xs">
+              Are you sure you want to sign out? You will be redirected to the login page.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="text-xs cursor-pointer">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmLogout}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90 text-xs cursor-pointer"
+            >
+              Sign Out
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </header>
   );
 }

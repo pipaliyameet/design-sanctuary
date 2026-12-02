@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate, redirect } from "@tanstack/react-router";
 import { useState, useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Heart,
   User,
@@ -80,6 +81,7 @@ function ClientProfilePage() {
   const { data: session } = useSession();
   const { favorites, removeFavorite, count, isLoading } = useFavorites();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const [activeCategory, setActiveCategory] = useState<string>("All");
   const [lightboxPhoto, setLightboxPhoto] = useState<GoogleDrivePhoto | null>(null);
@@ -125,11 +127,12 @@ function ClientProfilePage() {
   const handleConfirmSignOut = async () => {
     try {
       await logoutUser();
-      navigate({ to: "/auth" });
     } catch {
-      navigate({ to: "/auth" });
+      // ignore network error cleanly
     } finally {
+      queryClient.setQueryData(["session"], null);
       setShowLogoutConfirm(false);
+      navigate({ to: "/auth" });
     }
   };
 
