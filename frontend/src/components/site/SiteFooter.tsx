@@ -12,7 +12,7 @@ export function SiteFooter() {
 
   return (
     <footer className="border-t border-border bg-card/60 text-foreground transition-colors">
-      <div className="mx-auto max-w-[1720px] px-4 sm:px-8 lg:px-12 xl:px-16 py-7 sm:py-10">
+      <div className="mx-auto max-w-[1720px] px-4 sm:px-8 lg:px-12 xl:px-16 pt-7 pb-24 sm:pt-10 sm:pb-24 lg:pb-10">
         <div className="grid gap-7 sm:gap-8 lg:grid-cols-12 items-start">
           {/* Studio Brand & Bio */}
           <div className="lg:col-span-4 space-y-2.5">

@@ -59,7 +59,7 @@ export function PublicShell({
   return (
     <div className="flex min-h-screen w-full max-w-full flex-col bg-background text-foreground selection:bg-accent/25 selection:text-foreground overflow-x-clip">
       <SiteHeader overlay={overlayHeader} />
-      <main className={cn("w-full max-w-full overflow-x-clip pb-20 lg:pb-0", overlayHeader ? "flex-1" : "flex-1 pt-[54px] lg:pt-[72px]")}>
+      <main className={cn("w-full max-w-full overflow-x-clip", overlayHeader ? "flex-1" : "flex-1 pt-[54px] lg:pt-[72px]")}>
         {children}
       </main>
       <SiteFooter />
