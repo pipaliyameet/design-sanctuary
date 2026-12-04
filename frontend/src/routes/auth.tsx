@@ -424,9 +424,6 @@ function AuthPage() {
                 <Link to="/" className="inline-block transition-opacity hover:opacity-80">
                   <BrandLogo variant="horizontal" size="sm" />
                 </Link>
-                <span className="text-xs font-mono uppercase tracking-[0.1em] text-muted-foreground font-medium">
-                  Client & Studio Access
-                </span>
               </div>
 
               {/* Form Title */}
