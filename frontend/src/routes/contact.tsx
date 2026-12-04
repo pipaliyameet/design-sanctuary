@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PublicShell, WhatsAppIcon } from "@/components/site/PublicShell";
+import { ShareSiteButton } from "@/components/site/ShareSiteButton";
 import { ConsultationForm } from "@/components/site/ConsultationForm";
 import { STUDIO_DETAILS } from "@/lib/public.functions";
 import {
@@ -103,9 +104,12 @@ export function ContactPage() {
                   Experience · Since 2011
                 </span>
               </div>
-              <div className="inline-flex items-center gap-2 text-xs font-mono text-stone-700 dark:text-stone-300">
-                <ShieldCheck className="size-4 text-accent stroke-[2.2] shrink-0" />
-                <span>Founder & Principal: <strong>Ravi Pipaliya</strong></span>
+              <div className="flex flex-wrap items-center gap-3 md:justify-end">
+                <div className="inline-flex items-center gap-2 text-xs font-mono text-stone-700 dark:text-stone-300">
+                  <ShieldCheck className="size-4 text-accent stroke-[2.2] shrink-0" />
+                  <span>Founder & Principal: <strong>Ravi Pipaliya</strong></span>
+                </div>
+                <ShareSiteButton label="Share" align="right" />
               </div>
             </div>
           </div>

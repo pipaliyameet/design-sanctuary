@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, Instagram, Facebook, MessageSquare, Phone, Mail } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { ShareSiteButton } from "@/components/site/ShareSiteButton";
 import { STUDIO_DETAILS } from "@/lib/public.functions";
 import { STUDIO_YEARS_EXPERIENCE } from "@/lib/homepage-content";
 import { useSiteContact } from "@/hooks/useSiteContact";
@@ -64,6 +65,7 @@ export function SiteFooter() {
               >
                 <Mail className="size-4" />
               </a>
+              <ShareSiteButton variant="icon" />
             </div>
           </div>
 

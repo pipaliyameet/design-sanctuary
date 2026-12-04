@@ -89,7 +89,7 @@ export const Route = createFileRoute("/")({
       title: "Right Angle Design Studio",
       ogTitle: "Right Angle Design Studio | Interior Design & Architecture",
       description:
-        "Transforming spaces through thoughtful interior design and architectural excellence. Turnkey residences, penthouses, and executive spaces across Gujarat & India.",
+        "15+ years of interior design & architectural excellence (Since 2011). Turnkey residences, penthouses, and executive spaces across Gujarat & India.",
       path: "/",
     }),
 });

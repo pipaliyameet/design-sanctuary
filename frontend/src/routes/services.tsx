@@ -3,6 +3,7 @@ import { ArrowRight, Check, ArrowUpRight } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { PublicShell } from "@/components/site/PublicShell";
 import { BusinessCard3D } from "@/components/site/BusinessCard3D";
+import { ShareSiteButton } from "@/components/site/ShareSiteButton";
 import { GOOGLE_DRIVE_PHOTOS } from "@/lib/google-drive-photos";
 import { DriveImage } from "@/components/site/DriveImage";
 import { listServices, type ServiceItem } from "@/lib/public.functions";
@@ -207,6 +208,7 @@ function ServicesPage() {
                     Experience · Since 2011
                   </span>
                 </div>
+                <ShareSiteButton label="Share" className="py-3" />
               </div>
             </div>
 
