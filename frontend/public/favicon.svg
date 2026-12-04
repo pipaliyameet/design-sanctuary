@@ -9,16 +9,16 @@
       }
     </style>
   </defs>
-  <!-- Tall Vertical Rectangle Kraft Card matching official logo -->
-  <rect x="66" y="8" width="380" height="496" rx="16" fill="#be9f7b" />
-  <!-- Tall Rectangular Brackets (100x165) -->
-  <g transform="translate(148, 38) scale(2.16)">
+  <!-- Full-bleed Kraft Background so macOS Dock squircle has ZERO white border -->
+  <rect width="512" height="512" fill="#be9f7b" />
+  <!-- Tall Rectangular Brackets (100x165) centered -->
+  <g transform="translate(152, 46) scale(2.08)">
     <path fill="#111111" d="M 0 0 H 100 V 165 H 80 V 20 H 0 Z" />
     <path fill="#f27405" d="M 0 38 H 62 V 58 H 20 V 165 H 0 Z" />
   </g>
-  <text x="256" y="468"
+  <text x="256" y="458"
     font-family="City Blueprint, sans-serif"
-    font-size="66"
+    font-size="64"
     letter-spacing="12"
     fill="#111111"
     stroke="#111111"
