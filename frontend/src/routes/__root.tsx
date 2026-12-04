@@ -137,9 +137,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { rel: "preconnect", href: "https://lh3.googleusercontent.com", crossOrigin: "anonymous" },
       { rel: "dns-prefetch", href: "https://lh3.googleusercontent.com" },
-      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
-      { rel: "icon", href: "/brand-assets/logo-icon-pure-512x512.png", type: "image/png", sizes: "512x512" },
-      { rel: "apple-touch-icon", href: "/brand-assets/logo-icon-pure-512x512.png" },
+      { rel: "icon", href: "/brand-assets/logo-shortcut-kraft-512x512.png?v=4", type: "image/png", sizes: "512x512" },
+      { rel: "shortcut icon", href: "/brand-assets/logo-shortcut-kraft-512x512.png?v=4", type: "image/png" },
+      { rel: "apple-touch-icon", href: "/brand-assets/logo-shortcut-kraft-512x512.png?v=4" },
     ],
   }),
 

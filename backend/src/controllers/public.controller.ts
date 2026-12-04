@@ -71,7 +71,7 @@ const enquirySchema = z.object({
     return rawDigits.length >= 7;
   },
   {
-    message: "A valid phone number is required so our studio team can connect directly with you.",
+    message: "A valid phone number is required so Ravi Pipaliya can connect directly with you.",
     path: ["phone"],
   }
 );
@@ -211,7 +211,11 @@ export async function getHomeData(req: Request, res: Response, next: NextFunctio
         const val = unwrapStr(settingsMap.ctaLink, "/gallery");
         return val.startsWith("/portfolio") ? "/gallery" : val;
       })(),
-      ribbonText1: unwrapStr(settingsMap.ribbonText1, "Mumbai · Bengaluru · Pan India · 12+ Years Practice"),
+      ribbonText1: (() => {
+        const expYears = `${Math.max(15, new Date().getFullYear() - 2011)}+`;
+        const val = unwrapStr(settingsMap.ribbonText1, `Jetpur · Rajkot · Ahmedabad · Gujarat · ${expYears} Years Practice (Since 2011)`);
+        return val.replace(/12\+\s*Years\s*Practice/gi, `${expYears} Years Practice (Since 2011)`);
+      })(),
       ribbonText2: unwrapStr(settingsMap.ribbonText2, "28+ Architectural Commissions · Single-Source Turnkey Accountability"),
       statementTitle: unwrapStr(
         settingsMap.statementTitle,
@@ -227,8 +231,12 @@ export async function getHomeData(req: Request, res: Response, next: NextFunctio
       ),
       stat1Value: unwrapStr(settingsMap.stat1Value, "28+"),
       stat1Label: unwrapStr(settingsMap.stat1Label, "Commissions"),
-      stat2Value: unwrapStr(settingsMap.stat2Value, "12+"),
-      stat2Label: unwrapStr(settingsMap.stat2Label, "Years Active"),
+      stat2Value: (() => {
+        const expYears = `${Math.max(15, new Date().getFullYear() - 2011)}+`;
+        const val = unwrapStr(settingsMap.stat2Value, expYears);
+        return val === "12+" ? expYears : val;
+      })(),
+      stat2Label: unwrapStr(settingsMap.stat2Label, "Years Experience (Since 2011)"),
       stat3Value: unwrapStr(settingsMap.stat3Value, "06"),
       stat3Label: unwrapStr(settingsMap.stat3Label, "Disciplines"),
       stat4Value: unwrapStr(settingsMap.stat4Value, "11"),
@@ -267,7 +275,22 @@ export async function getHomeData(req: Request, res: Response, next: NextFunctio
       offerings: Array.isArray(settingsMap.offerings) && settingsMap.offerings.length > 0 ? settingsMap.offerings : undefined,
       designIdeas: settingsMap.designIdeas || undefined,
       deliveredHomes: Array.isArray(settingsMap.deliveredHomes) && settingsMap.deliveredHomes.length > 0 ? settingsMap.deliveredHomes : undefined,
-      guarantees: Array.isArray(settingsMap.guarantees) && settingsMap.guarantees.length > 0 ? settingsMap.guarantees : undefined,
+      guarantees: Array.isArray(settingsMap.guarantees) && settingsMap.guarantees.length > 0
+        ? settingsMap.guarantees.map((g: any) => {
+            const expYears = `${Math.max(15, new Date().getFullYear() - 2011)}+`;
+            if (g && typeof g.title === "string" && /12\+\s*Years/i.test(g.title)) {
+              return {
+                ...g,
+                title: g.title.replace(/12\+/gi, expYears),
+                description:
+                  typeof g.description === "string" && /Over a decade/i.test(g.description)
+                    ? "Crafting bespoke residential, penthouse, and commercial interiors since 2011 with Principal-led architectural rigor."
+                    : g.description,
+              };
+            }
+            return g;
+          })
+        : undefined,
       processStepsList: Array.isArray(settingsMap.processStepsList) && settingsMap.processStepsList.length > 0 ? settingsMap.processStepsList : undefined,
       articles: Array.isArray(settingsMap.articles) && settingsMap.articles.length > 0 ? settingsMap.articles : undefined,
       showServices: settingsMap.showServices !== false,
@@ -696,15 +719,30 @@ export async function listPublicMedia(req: Request, res: Response, next: NextFun
 
     if (search && typeof search === "string" && search.trim()) {
       const s = search.trim();
-      andConditions.push({
-        $or: [
-          { title: { $regex: s, $options: "i" } },
-          { caption: { $regex: s, $options: "i" } },
-          { projectTitle: { $regex: s, $options: "i" } },
-          { tags: { $regex: s, $options: "i" } },
-          { fileName: { $regex: s, $options: "i" } },
-        ],
-      });
+      const sRegex = escapePublicRegex(s);
+      const managedCatsResult = await getManagedMediaCategories().catch(() => null);
+      const managedCats = Array.isArray(managedCatsResult?.categories) ? managedCatsResult.categories : [];
+      const rx = new RegExp(sRegex, "i");
+      const matchingCatIds = managedCats
+        .filter((c) => rx.test(c.name || "") || rx.test(c.label || "") || rx.test(c.slug || ""))
+        .map((c) => c.id)
+        .filter(Boolean);
+
+      const searchOr: Record<string, any>[] = [
+        { title: { $regex: sRegex, $options: "i" } },
+        { caption: { $regex: sRegex, $options: "i" } },
+        { alt: { $regex: sRegex, $options: "i" } },
+        { category: { $regex: sRegex, $options: "i" } },
+        { categorySlug: { $regex: sRegex, $options: "i" } },
+        { projectTitle: { $regex: sRegex, $options: "i" } },
+        { tags: { $regex: sRegex, $options: "i" } },
+        { fileName: { $regex: sRegex, $options: "i" } },
+        { originalName: { $regex: sRegex, $options: "i" } },
+      ];
+      if (matchingCatIds.length > 0) {
+        searchOr.push({ categoryId: { $in: matchingCatIds } });
+      }
+      andConditions.push({ $or: searchOr });
     }
 
     const query: Record<string, any> =

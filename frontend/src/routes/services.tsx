@@ -8,6 +8,7 @@ import { DriveImage } from "@/components/site/DriveImage";
 import { listServices, type ServiceItem } from "@/lib/public.functions";
 import { publicService } from "@/services/public.service";
 import { useCmsLiveSync } from "@/lib/cms-live-sync";
+import { STUDIO_YEARS_EXPERIENCE } from "@/lib/homepage-content";
 import { buildSeoHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/services")({
@@ -189,8 +190,8 @@ function ServicesPage() {
                 })}
               </div>
 
-              {/* Action CTAs */}
-              <div className="pt-2 flex flex-wrap items-center gap-4">
+              {/* Action CTAs & Experience Highlight */}
+              <div className="pt-3 flex flex-wrap items-center gap-5 sm:gap-7">
                 <Link
                   to="/contact"
                   hash="consultation"
@@ -198,6 +199,14 @@ function ServicesPage() {
                 >
                   Inquire For Project <ArrowRight className="size-3.5" />
                 </Link>
+                <div className="inline-flex items-baseline gap-3 rounded-lg border border-accent/30 bg-accent/10 px-5 py-2.5">
+                  <span className="font-display text-2xl sm:text-3xl font-bold text-accent leading-none">
+                    {STUDIO_YEARS_EXPERIENCE} Yrs
+                  </span>
+                  <span className="text-xs sm:text-sm font-medium text-foreground tracking-wide">
+                    Experience · Since 2011
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -239,7 +248,7 @@ function ServicesPage() {
           <div className="rounded border border-dashed border-border py-16 text-center bg-card/30 px-6">
             <p className="font-display text-xl text-foreground font-light">No studio services are currently published.</p>
             <p className="mt-2 text-xs text-muted-foreground">
-              Please check back shortly or contact our studio team directly.
+              Please check back shortly or contact Ravi Pipaliya directly.
             </p>
           </div>
         ) : (

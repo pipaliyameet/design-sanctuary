@@ -65,7 +65,7 @@ export const DEFAULT_HERO_SLIDES: HeroSlide[] = [
   {
     id: "slide-1",
     eyebrow: "Turnkey Architecture & Interior Craft",
-    titleLine1: "Over 12 years of",
+    titleLine1: `Over ${Math.max(15, new Date().getFullYear() - 2011)} years of`,
     titleHighlight: "bespoke interior architecture",
     subtitle:
       "Spaces shaped by light, authentic stone and quiet millwork. Bespoke residential, penthouse and commercial interiors delivered with single-source turnkey accountability.",
@@ -217,10 +217,13 @@ export const DEFAULT_DELIVERED_HOMES: DeliveredHomeItem[] = [
   },
 ];
 
+export const STUDIO_FOUNDED_YEAR = 2011;
+export const STUDIO_YEARS_EXPERIENCE = `${Math.max(15, new Date().getFullYear() - STUDIO_FOUNDED_YEAR)}+`;
+
 export const DEFAULT_GUARANTEES: GuaranteeItem[] = [
   {
-    title: "12+ Years Experience",
-    description: "Over a decade of Principal-led interior architecture and turnkey execution across residences, penthouses, and commercial spaces.",
+    title: `${STUDIO_YEARS_EXPERIENCE} Years Experience`,
+    description: "Crafting bespoke residential, penthouse, and commercial interiors since 2011 with Principal-led architectural rigor.",
   },
   {
     title: "Disciplined Project Delivery",

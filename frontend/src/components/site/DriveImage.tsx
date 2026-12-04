@@ -56,9 +56,11 @@ export function DriveImage({
   style,
   ...props
 }: DriveImageProps) {
+  const fallbackKey = fallbackUrls.filter(Boolean).join("|");
   const candidateUrls = useMemo(
     () => buildDriveCandidateUrls(src, driveId, fallbackUrls, targetWidth),
-    [src, driveId, fallbackUrls, targetWidth],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [src, driveId, fallbackKey, targetWidth],
   );
 
   const extractedId = useMemo(
@@ -118,7 +120,7 @@ export function DriveImage({
     } else {
       setStatus("loading");
     }
-  }, [src, driveId, candidateUrls, extractedId]);
+  }, [src, driveId, firstCandidate, extractedId, targetWidth]);
 
   // Clean up any pending retry timers on unmount
   useEffect(() => {

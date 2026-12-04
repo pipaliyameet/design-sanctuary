@@ -97,9 +97,9 @@ export const Route = createFileRoute("/")({
 export function HomePage() {
   const { data: rawData } = useQuery(homeQuery);
   const data = rawData || {
-    heroTitle: "Over 12 years of",
+    heroTitle: "Over 15 years of",
     heroSubtitle:
-      "Spaces shaped by light, authentic stone and quiet millwork. Bespoke residential, commercial and turnkey interiors crafted with 12+ years of studio expertise.",
+      "Spaces shaped by light, authentic stone and quiet millwork. Bespoke residential, commercial and turnkey interiors crafted with 15+ years of studio expertise (since 2011).",
     heroImage: "https://lh3.googleusercontent.com/d/13MLCbdqy_mWAY2Rg1EYFWOh9iO38Wvwu",
     ctaText: "BOOK FREE CONSULTATION",
     ctaLink: "/contact",

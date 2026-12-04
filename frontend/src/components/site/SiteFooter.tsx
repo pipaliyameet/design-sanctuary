@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, Instagram, Facebook, MessageSquare, Phone, Mail } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { STUDIO_DETAILS } from "@/lib/public.functions";
+import { STUDIO_YEARS_EXPERIENCE } from "@/lib/homepage-content";
 import { useSiteContact } from "@/hooks/useSiteContact";
 
 export function SiteFooter() {
@@ -23,6 +24,9 @@ export function SiteFooter() {
             </p>
             <p className="text-xs text-muted-foreground/80 tracking-wide font-light">
               Jetpur · Rajkot · Ahmedabad
+            </p>
+            <p className="text-sm sm:text-base font-display font-semibold text-accent tracking-wide">
+              {STUDIO_YEARS_EXPERIENCE} Years Experience · Since 2011
             </p>
 
             <div className="flex items-center gap-2.5 pt-1">
@@ -93,7 +97,7 @@ export function SiteFooter() {
           {/* Studios & Consultation */}
           <div className="lg:col-span-6 space-y-3 text-sm">
             <div>
-              <p className="eyebrow text-foreground/80">Studios</p>
+              <p className="eyebrow text-foreground/80">Our Studios</p>
               <div className="mt-2.5 grid gap-3 sm:grid-cols-2 text-xs leading-relaxed text-muted-foreground">
                 <div>
                   <div className="flex items-center gap-1.5">
@@ -108,7 +112,7 @@ export function SiteFooter() {
                       className="hover:text-accent transition-colors"
                       title="Open Jetpur Studio on Google Maps"
                     >
-                      1st Floor, Shree Nathji Complex, Junagadh Road, Jetpur ↗
+                      1st Floor, Shree Nathji Complex, Junagadh Road, Jetpur - 360370 ↗
                     </a>
                   </p>
                   <a href={telHref} className="mt-0.5 inline-block text-accent font-mono font-semibold hover:underline">
@@ -137,10 +141,10 @@ export function SiteFooter() {
                 </div>
                 <div className="sm:col-span-2">
                   <div className="flex items-center gap-1.5">
-                    <p className="font-semibold text-foreground">Ahmedabad</p>
-                    <span className="text-[9px] font-mono uppercase px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold">Site Bookings Only</span>
+                    <p className="font-semibold text-foreground">Ahmedabad Studio</p>
+                    <span className="text-[9px] font-mono uppercase px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold">Coming Soon</span>
                   </div>
-                  <p>On-Site Client Consultations & Project Bookings (By Appointment · No Office)</p>
+                  <p>Upcoming Studio Office (Opening Soon · On-Site Consultations Available)</p>
                   <a href={telHref} className="mt-0.5 inline-block text-accent font-mono font-semibold hover:underline">
                     📞 {phone}
                   </a>

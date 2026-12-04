@@ -49,7 +49,7 @@ const STUDIO_LOCATIONS = [
   {
     name: "Jetpur (HQ)",
     pincode: "360370",
-    address: "1st Floor, Shree Nathji Complex, Junagadh Road, Jetpur",
+    address: "1st Floor, Shree Nathji Complex, Junagadh Road, Jetpur - 360370",
     tag: "Main Studio",
     mapsUrl:
       "https://www.google.com/maps/place/Right+Angle+Design+Studio/@21.7478479,70.6124044,17z/data=!4m14!1m7!3m6!1s0x3957f3217145c5a9:0x5511871d3726d602!2sRight+Angle+Design+Studio!8m2!3d21.7478479!4d70.6149793!16s%2Fg%2F11svbd8k13!3m5!1s0x3957f3217145c5a9:0x5511871d3726d602!8m2!3d21.7478479!4d70.6149793!16s%2Fg%2F11svbd8k13?entry=ttu&g_ep=EgoyMDI2MTExMC4wIKXMDSoASAFQAw%3D%3D",
@@ -57,7 +57,7 @@ const STUDIO_LOCATIONS = [
   {
     name: "Rajkot",
     pincode: "360004",
-    address: "919, RK Empire, Near Mavdi Bridge, 150 Ft. Ring Road, Rajkot",
+    address: "919, RK Empire, Near Mavdi Bridge, 150 Ft. Ring Road, Rajkot - 360004",
     tag: "Design Studio",
     mapsUrl:
       "https://www.google.com/maps/place/RK+Empire/@22.2627491,70.7839947,17z/data=!3m1!4b1!4m6!3m5!1s0x3959ca5dbe7afda3:0x6d8e1af5be0f4126!8m2!3d22.2627491!4d70.7865696!16s%2Fg%2F11gd7l319v?entry=ttu&g_ep=EgoyMDI2MTExMC4wIKXMDSoASAFQAw%3D%3D",
@@ -65,8 +65,8 @@ const STUDIO_LOCATIONS = [
   {
     name: "Ahmedabad",
     pincode: "380054",
-    address: "On-Site Booking & Consultation (By Appointment · No Office)",
-    tag: "Site Bookings Only",
+    address: "Upcoming Studio Office (Opening Soon · On-Site Consultations Available)",
+    tag: "Coming Soon",
   },
 ];
 

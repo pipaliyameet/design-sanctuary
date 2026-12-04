@@ -22,6 +22,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { buildSeoHead } from "@/lib/seo";
 import { useSiteContact } from "@/hooks/useSiteContact";
+import { STUDIO_YEARS_EXPERIENCE } from "@/lib/homepage-content";
 
 export const Route = createFileRoute("/contact")({
   component: ContactPage,
@@ -30,7 +31,7 @@ export const Route = createFileRoute("/contact")({
       title: "Find a Studio & Book a Consultation | Right Angle Design Studio",
       ogTitle: "Find a Studio — Right Angle Design Studio",
       description:
-        "Visit our studios in Jetpur (HQ) and Rajkot, or schedule an on-site consultation in Ahmedabad. 12+ years of turnkey interior architecture.",
+        "Visit our studios in Jetpur (HQ) and Rajkot, or schedule an on-site consultation in Ahmedabad. 15+ years of turnkey interior architecture since 2011.",
       path: "/contact",
     }),
 });
@@ -58,7 +59,7 @@ const FAQS = [
   },
   {
     q: "What quality standards and post-handover support do you offer?",
-    a: "With over 12 years of turnkey execution experience, every project undergoes our 154-point quality inspection checklist, uses verified architectural-grade materials, and includes dedicated post-handover support.",
+    a: `With over ${STUDIO_YEARS_EXPERIENCE} years of turnkey execution experience (since 2011), every project undergoes our 154-point quality inspection checklist, uses verified architectural-grade materials, and includes dedicated post-handover support.`,
   },
 ];
 
@@ -81,9 +82,9 @@ export function ContactPage() {
       {/* =========================================================================
           HERO / PAGE HEADER (Properly Padded, No Clip Behind Header)
           ========================================================================= */}
-      <section className="border-b border-border/80 bg-stone-50/70 dark:bg-card/30 py-8 sm:py-12">
+      <section className="border-b border-border/80 bg-stone-50/70 dark:bg-card/30 py-7 sm:py-10">
         <div className="mx-auto max-w-[1520px] px-4 sm:px-6 lg:px-10">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <p className="text-[11px] font-mono tracking-[0.22em] uppercase text-accent font-semibold mb-1.5">
                 FIND A STUDIO · GUJARAT & PAN-INDIA
@@ -91,14 +92,21 @@ export function ContactPage() {
               <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-normal text-foreground tracking-tight leading-tight">
                 Visit Our Studios or Book Consultation
               </h1>
-              <p className="mt-2 text-sm sm:text-base text-muted-foreground font-light max-w-2xl leading-relaxed">
-                Connect with Right Angle Design Studio. Explore our experience studios in Jetpur and Rajkot, or schedule an on-site consultation anywhere across Ahmedabad.
-              </p>
             </div>
 
-            <div className="inline-flex items-center gap-2 text-xs font-mono text-stone-700 dark:text-stone-300 bg-white dark:bg-card px-4 py-2.5 rounded-lg border border-border shadow-xs shrink-0 self-start md:self-auto">
-              <ShieldCheck className="size-4 text-accent stroke-[2.2]" />
-              <span>Founder & Principal: <strong>Ravi Pipaliya</strong></span>
+            <div className="flex flex-col md:items-end gap-2 shrink-0 self-start md:self-auto">
+              <div className="flex flex-wrap items-baseline gap-2.5 md:justify-end">
+                <span className="font-display text-3xl sm:text-4xl font-bold text-accent leading-none">
+                  {STUDIO_YEARS_EXPERIENCE} Years
+                </span>
+                <span className="text-xs font-mono uppercase tracking-[0.16em] text-muted-foreground">
+                  Experience · Since 2011
+                </span>
+              </div>
+              <div className="inline-flex items-center gap-2 text-xs font-mono text-stone-700 dark:text-stone-300">
+                <ShieldCheck className="size-4 text-accent stroke-[2.2] shrink-0" />
+                <span>Founder & Principal: <strong>Ravi Pipaliya</strong></span>
+              </div>
             </div>
           </div>
         </div>
@@ -194,20 +202,20 @@ export function ContactPage() {
               </div>
             </div>
 
-            {/* 3. Ahmedabad (On-Site Client Visits Only) */}
+            {/* 3. Ahmedabad (Coming Soon) */}
             <div className="rounded-xl border border-border bg-[#FBF9F6] dark:bg-card p-5 sm:p-6 flex flex-col justify-between shadow-xs hover:border-accent hover:shadow-md transition-all">
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <h3 className="font-display text-lg sm:text-xl font-bold text-foreground">Ahmedabad</h3>
+                  <h3 className="font-display text-lg sm:text-xl font-bold text-foreground">Ahmedabad Studio</h3>
                   <span className="text-[10px] font-mono uppercase px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold tracking-wider">
-                    Site Bookings Only
+                    Coming Soon
                   </span>
                 </div>
                 <p className="text-xs sm:text-sm text-stone-700 dark:text-stone-300 leading-relaxed font-sans">
-                  On-Site Client Consultations & Project Bookings (By Appointment · No Walk-In Office)
+                  Upcoming Studio Office — Opening Soon in Ahmedabad. On-site client consultations & project bookings are currently available by appointment.
                 </p>
                 <p className="mt-2 text-[11px] text-stone-500 font-mono italic">
-                  *Senior team visits your site directly for measurements & turnkey planning
+                  *New Ahmedabad office launching soon; Ravi Pipaliya personally visits your site for measurements & turnkey planning
                 </p>
               </div>
 
@@ -375,8 +383,8 @@ export function ContactPage() {
                 </p>
                 <div className="grid grid-cols-3 gap-2 pt-1 text-center">
                   <div className="p-2 rounded-lg bg-stone-50 dark:bg-background border border-border/60">
-                    <p className="text-sm sm:text-base font-bold text-accent font-display">12+ Yrs</p>
-                    <p className="text-[9px] font-mono uppercase text-muted-foreground">Experience</p>
+                    <p className="text-sm sm:text-base font-bold text-accent font-display">{STUDIO_YEARS_EXPERIENCE} Yrs</p>
+                    <p className="text-[9px] font-mono uppercase text-muted-foreground">Since 2011</p>
                   </div>
                   <div className="p-2 rounded-lg bg-stone-50 dark:bg-background border border-border/60">
                     <p className="text-sm sm:text-base font-bold text-accent font-display">Turnkey</p>

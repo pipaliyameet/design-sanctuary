@@ -84,6 +84,16 @@ function GalleryPage() {
   const [category, setCategory] = useState<string>(initialParams.category);
   const [selectedTag, setSelectedTag] = useState<string>(initialParams.tag);
   const [search, setSearch] = useState<string>(initialParams.search);
+  const [debouncedSearch, setDebouncedSearch] = useState<string>(initialParams.search);
+
+  useEffect(() => {
+    if (!search.trim()) {
+      setDebouncedSearch("");
+      return;
+    }
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
   const [page, setPage] = useState<number>(initialParams.page);
   const [limit, setLimit] = useState<number>(initialParams.limit);
   const [sortBy, setSortBy] = useState<"default" | "newest" | "title" | "project">(initialParams.sortBy);
@@ -148,14 +158,14 @@ function GalleryPage() {
   } = useQuery({
     queryKey: [
       "public-gallery",
-      { category, categoryId: selectedCategoryObj?.id, tag: selectedTag, search, page, limit, sortBy },
+      { category, categoryId: selectedCategoryObj?.id, tag: selectedTag, search: debouncedSearch, page, limit, sortBy },
     ],
     queryFn: () =>
       getPublicGalleryPhotos({
         category,
         categoryId: selectedCategoryObj?.id,
         tag: selectedTag,
-        search,
+        search: debouncedSearch,
         page,
         limit,
         sortBy,
@@ -299,7 +309,7 @@ function GalleryPage() {
           <div className="relative w-full lg:w-96">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
             <Input
-              placeholder="Search by room, travertine, oak, project, city..."
+              placeholder="Search by photo name, category, project, or tag..."
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -361,15 +371,21 @@ function GalleryPage() {
         {/* Counter summary bar */}
         <div className="py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground border-b border-border/50">
           <div className="flex items-center gap-2">
-            <span>
-              Showing{" "}
-              <strong className="text-foreground">
-                {paginated.total > 0 ? (paginated.page - 1) * paginated.limit + 1 : 0} –{" "}
-                {Math.min(paginated.page * paginated.limit, paginated.total)}
-              </strong>{" "}
-              of <strong className="text-foreground">{paginated.total}</strong> matching photos
-            </span>
-            <span>({paginated.totalDriveAssets} Total Compositions)</span>
+            {isGalleryLoading || (isGalleryFetching && !serverGallery) ? (
+              <span>Loading gallery compositions…</span>
+            ) : (
+              <>
+                <span>
+                  Showing{" "}
+                  <strong className="text-foreground">
+                    {paginated.total > 0 ? (paginated.page - 1) * paginated.limit + 1 : 0} –{" "}
+                    {Math.min(paginated.page * paginated.limit, paginated.total)}
+                  </strong>{" "}
+                  of <strong className="text-foreground">{paginated.total}</strong> matching photos
+                </span>
+                <span>({paginated.totalDriveAssets} Total Compositions)</span>
+              </>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -395,10 +411,12 @@ function GalleryPage() {
               </button>
             </div>
           ) : (isGalleryLoading || (isGalleryFetching && !serverGallery)) ? (
-            <div className="grid gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4" aria-label="Loading gallery photographs">
-              {Array.from({ length: 8 }).map((_, idx) => (
-                <div key={idx} className="aspect-[4/3] rounded border border-border bg-muted/40 animate-pulse" />
-              ))}
+            <div
+              className="flex min-h-[320px] items-center justify-center"
+              aria-live="polite"
+              aria-label="Loading gallery photographs"
+            >
+              <Loader2 className="size-9 animate-spin text-accent" />
             </div>
           ) : (
             <>
@@ -802,13 +820,17 @@ function PhotoCardItem({
   onOpenLightbox: () => void;
 }) {
   const isAboveFold = index < 4;
+  const fallbackUrls = useMemo(
+    () => [photo.url, photo.driveViewUrl],
+    [photo.url, photo.driveViewUrl],
+  );
   return (
-    <div className="group relative rounded border border-border/80 bg-card overflow-hidden transition-all duration-300 hover:border-accent/80 hover:shadow-xl break-inside-avoid mb-6">
+    <div className="group relative isolate rounded border border-border/80 bg-card overflow-hidden transition-all duration-300 hover:border-accent/80 hover:shadow-xl break-inside-avoid mb-6">
       {/* Image Preview with Natural or Explicit Box Sizing */}
       <div
         onClick={onOpenLightbox}
         className={cn(
-          "relative overflow-hidden cursor-pointer w-full bg-muted/20",
+          "relative isolate overflow-hidden cursor-pointer w-full bg-muted/20",
           aspectRatio ? aspectRatio : isVideoMedia(photo) ? "aspect-[4/3]" : "",
         )}
       >
@@ -826,11 +848,11 @@ function PhotoCardItem({
             }
             src={photo.thumbnailUrl || photo.url}
             driveId={photo.id}
-            fallbackUrls={[photo.url, photo.driveViewUrl]}
+            fallbackUrls={fallbackUrls}
             alt={photo.title}
             onStatusChange={onStatusChange}
             className={cn(
-              "w-full transition-transform duration-700 ease-out group-hover:scale-105",
+              "w-full transform-gpu transition-transform duration-700 ease-out group-hover:scale-105",
               aspectRatio ? "size-full object-cover" : "w-full h-auto block",
             )}
             wrapperClassName={cn("w-full", aspectRatio ? "size-full" : "")}

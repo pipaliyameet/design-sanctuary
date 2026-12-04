@@ -10,6 +10,7 @@ import {
   type PaginatedPhotosResult,
   type PhotoFilterParams,
 } from "./google-drive-photos";
+import { STUDIO_YEARS_EXPERIENCE } from "./homepage-content";
 
 export type {
   GoogleDrivePhoto,
@@ -96,14 +97,14 @@ export const STUDIO_DETAILS = {
   phone: "+91 95375 86804",
   email: "rightangle011@gmail.com",
   emailAddress: "rightangle011@gmail.com",
-  address: "1st Floor, Shree Nathji Complex, Junagadh Road, Jetpur, Gujarat",
-  officeAddress: "1st Floor, Shree Nathji Complex, Junagadh Road, Jetpur, Gujarat",
+  address: "1st Floor, Shree Nathji Complex, Junagadh Road, Jetpur - 360370, Gujarat",
+  officeAddress: "1st Floor, Shree Nathji Complex, Junagadh Road, Jetpur - 360370, Gujarat",
   jetpurMapsUrl:
     "https://www.google.com/maps/place/Right+Angle+Design+Studio/@21.7478479,70.6124044,17z/data=!4m14!1m7!3m6!1s0x3957f3217145c5a9:0x5511871d3726d602!2sRight+Angle+Design+Studio!8m2!3d21.7478479!4d70.6149793!16s%2Fg%2F11svbd8k13!3m5!1s0x3957f3217145c5a9:0x5511871d3726d602!8m2!3d21.7478479!4d70.6149793!16s%2Fg%2F11svbd8k13?entry=ttu&g_ep=EgoyMDI2MTExMC4wIKXMDSoASAFQAw%3D%3D",
   rajkotAddress: "919, RK Empire, Near Mavdi Bridge, 150 Ft. Ring Road, Rajkot - 360004, Gujarat",
   rajkotMapsUrl:
     "https://www.google.com/maps/place/RK+Empire/@22.2627491,70.7839947,17z/data=!3m1!4b1!4m6!3m5!1s0x3959ca5dbe7afda3:0x6d8e1af5be0f4126!8m2!3d22.2627491!4d70.7865696!16s%2Fg%2F11gd7l319v?entry=ttu&g_ep=EgoyMDI2MTExMC4wIKXMDSoASAFQAw%3D%3D",
-  ahmedabadAddress: "On-Site Project Consultations & Bookings, Ahmedabad (By Appointment · No Office)",
+  ahmedabadAddress: "Upcoming Studio Office, Ahmedabad (Coming Soon · On-Site Consultations Available)",
   instagram: "https://www.instagram.com/right_angle_interior_design/",
   instagramHandle: "@right_angle_interior_design",
   instagramUrl: "https://www.instagram.com/right_angle_interior_design/",
@@ -552,7 +553,7 @@ export async function getHomeContent() {
       afterPhoto,
       ctaText,
       ctaLink,
-      ribbonText1: unwrapStr(rawData.ribbonText1 || rawData.settings?.ribbonText1, "Jetpur · Rajkot · Ahmedabad · Gujarat · 12+ Years Practice"),
+      ribbonText1: unwrapStr(rawData.ribbonText1 || rawData.settings?.ribbonText1, `Jetpur · Rajkot · Ahmedabad · Gujarat · ${STUDIO_YEARS_EXPERIENCE} Years Practice (Since 2011)`),
       ribbonText2: unwrapStr(rawData.ribbonText2 || rawData.settings?.ribbonText2, "28+ Architectural Commissions · Single-Source Turnkey Accountability"),
       statementTitle: unwrapStr(
         rawData.statementTitle || rawData.settings?.statementTitle,
@@ -568,8 +569,8 @@ export async function getHomeContent() {
       ),
       stat1Value: unwrapStr(rawData.stat1Value || rawData.settings?.stat1Value, "28+"),
       stat1Label: unwrapStr(rawData.stat1Label || rawData.settings?.stat1Label, "Commissions"),
-      stat2Value: unwrapStr(rawData.stat2Value || rawData.settings?.stat2Value, "12+"),
-      stat2Label: unwrapStr(rawData.stat2Label || rawData.settings?.stat2Label, "Years Active"),
+      stat2Value: unwrapStr(rawData.stat2Value || rawData.settings?.stat2Value, STUDIO_YEARS_EXPERIENCE),
+      stat2Label: unwrapStr(rawData.stat2Label || rawData.settings?.stat2Label, "Years Experience (Since 2011)"),
       stat3Value: unwrapStr(rawData.stat3Value || rawData.settings?.stat3Value, "06"),
       stat3Label: unwrapStr(rawData.stat3Label || rawData.settings?.stat3Label, "Disciplines"),
       stat4Value: unwrapStr(rawData.stat4Value || rawData.settings?.stat4Value, "11"),

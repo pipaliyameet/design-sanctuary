@@ -792,7 +792,7 @@ function CustomerHomepageControllerPage() {
                     Studio Advantage & Commitments ({guarantees.length} Pillars)
                   </h2>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    12+ years experience, disciplined turnkey delivery, 154+ QA checks, and zero hidden costs.
+                    15+ years experience (since 2011), disciplined turnkey delivery, 154+ QA checks, and zero hidden costs.
                   </p>
                 </div>
               </div>
